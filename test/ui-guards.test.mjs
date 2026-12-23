@@ -972,3 +972,10 @@ test('phones can reach new thread and settings from the card view too', () => {
   assert.match(css, /#tabs,\.tabrow\{min-width:0;max-width:100%\}/, 'the tab row may shrink: no horizontal scroll from 821 px');
   assert.match(css, /@media\(pointer:coarse\)\{button\.lanelink/, 'lane-name links have a touch hit area');
 });
+
+test('collapsed text blocks are clamped by whole lines, not by a fixed height (#171)', () => {
+  const css = fs.readFileSync(new URL('../public/style.css', import.meta.url), 'utf8');
+  assert.match(css, /\.cl\.clamp\{[^}]*-webkit-line-clamp:3/);
+  assert.doesNotMatch(css, /\.cl\.clamp\{[^}]*max-height/);
+  assert.match(css, /\.cl\.clamp :is\(p,ul,ol,li/);
+});

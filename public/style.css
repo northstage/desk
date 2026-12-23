@@ -404,7 +404,7 @@ details.box.standing[open]>.pur{margin:8px 0}
 
 /* v0.13.4 compact notes: smaller padding, three lines then more / less */
 .box.cmp{padding:6px 10px;margin:6px 0}.box.cmp h4{font-size:12px;margin:0 0 1px}
-.cl.clamp{max-height:4.5em;overflow:hidden}.cl>:first-child{margin-top:0}.cl>:last-child{margin-bottom:0}
+.cl.clamp{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}.cl.clamp :is(p,ul,ol,li,h3,h4,h5,h6,blockquote,pre){margin-top:0;margin-bottom:0}.cl.clamp li{padding:0}.cl>:first-child{margin-top:0}.cl>:last-child{margin-bottom:0}
 
 /* v0.13.7 "why it needs you" is one closed line; refresh chips say what is refreshed */
 details.box.why{padding:6px 12px;margin:6px 0}details.box.why>summary{display:flex;gap:8px;align-items:baseline;cursor:pointer;list-style:none;min-width:0}

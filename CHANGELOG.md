@@ -6,6 +6,7 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 ## [Unreleased]
 
 ## [0.25.0] - 2026-12-23
+- Collapsed text (recommendation, card text) is cut after whole lines with an ellipsis instead of in the middle of a line.
 - Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up.
 ### Added
 
