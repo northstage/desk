@@ -1,0 +1,14 @@
+{
+  "default": "CH",
+  "lanes": {
+    "northwind": {
+      "region": "CH",
+      "extra": {}
+    },
+    "globex": {
+      "region": "CH",
+      "extra": {}
+    }
+  },
+  "_note": "region: CH (national only), ZG, FR, ZH, VD, BE. extra: { \"YYYY-MM-DD\": \"name\" } for company days off. A lane can also push its own in /api/intake/time as holidays."
+}

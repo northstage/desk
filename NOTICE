@@ -1,0 +1,11 @@
+desk
+Copyright 2026 The desk contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The sample colour files in test/fixtures/omarchy/ are copied from Omarchy (https://github.com/omacom/omarchy),
+MIT licence, Copyright (c) 37signals, and are used only by the tests. The theme names and palettes (Catppuccin, Tokyo Night,
+Gruvbox, Nord, Rose Pine, Everforest) are the published colour palettes of those projects, each under its own permissive licence.
+
+The technology icons in public/tech/ come from Simple Icons (https://simpleicons.org, CC0 1.0). The logos are trademarks of their
+owners and are shown only to name the technology a card is about.

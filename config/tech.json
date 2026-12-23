@@ -1,0 +1,281 @@
+{
+ "_note": "Technology and topic icons. icon is simple:<file in public/tech> or draw:<name in public/icons.js>. match = whole words, case-insensitive, checked in the title and tags only. First 3 matches show.",
+ "tech": [
+  {
+   "id": "kubernetes",
+   "name": "Kubernetes",
+   "icon": "simple:kubernetes",
+   "color": "#5b8def",
+   "match": [
+    "k8s",
+    "kubernetes",
+    "k3s",
+    "kubectl"
+   ]
+  },
+  {
+   "id": "linux",
+   "name": "Linux",
+   "icon": "simple:linux",
+   "color": "#c9a227",
+   "match": [
+    "linux",
+    "kernel"
+   ]
+  },
+  {
+   "id": "debian",
+   "name": "Debian",
+   "icon": "simple:debian",
+   "color": "#d70a53",
+   "match": [
+    "debian",
+    "dpkg",
+    "apt"
+   ]
+  },
+  {
+   "id": "docker",
+   "name": "Docker",
+   "icon": "simple:docker",
+   "color": "#2496ed",
+   "match": [
+    "docker",
+    "dockerfile"
+   ]
+  },
+  {
+   "id": "gitlab",
+   "name": "GitLab",
+   "icon": "simple:gitlab",
+   "color": "#fc6d26",
+   "match": [
+    "gitlab",
+    "glab",
+    "merge request"
+   ]
+  },
+  {
+   "id": "github",
+   "name": "GitHub",
+   "icon": "simple:github",
+   "color": "#6e7781",
+   "match": [
+    "github"
+   ]
+  },
+  {
+   "id": "keycloak",
+   "name": "Keycloak",
+   "icon": "simple:keycloak",
+   "color": "#6b7a90",
+   "match": [
+    "keycloak",
+    "oidc",
+    "sso"
+   ]
+  },
+  {
+   "id": "postgres",
+   "name": "PostgreSQL",
+   "icon": "simple:postgresql",
+   "color": "#4f84b8",
+   "match": [
+    "postgres",
+    "postgresql",
+    "psql"
+   ]
+  },
+  {
+   "id": "opentofu",
+   "name": "OpenTofu",
+   "icon": "simple:opentofu",
+   "color": "#d9a300",
+   "match": [
+    "opentofu",
+    "terraform",
+    "tofu"
+   ]
+  },
+  {
+   "id": "freebsd",
+   "name": "FreeBSD",
+   "icon": "simple:freebsd",
+   "color": "#c4323f",
+   "match": [
+    "freebsd",
+    "poudriere"
+   ]
+  },
+  {
+   "id": "grafana",
+   "name": "Grafana",
+   "icon": "simple:grafana",
+   "color": "#f46800",
+   "match": [
+    "grafana"
+   ]
+  },
+  {
+   "id": "prometheus",
+   "name": "Prometheus",
+   "icon": "simple:prometheus",
+   "color": "#e6522c",
+   "match": [
+    "prometheus",
+    "promql"
+   ]
+  },
+  {
+   "id": "rust",
+   "name": "Rust",
+   "icon": "simple:rust",
+   "color": "#b7410e",
+   "match": [
+    "rust",
+    "cargo"
+   ]
+  },
+  {
+   "id": "python",
+   "name": "Python",
+   "icon": "simple:python",
+   "color": "#3776ab",
+   "match": [
+    "python",
+    "pytest"
+   ]
+  },
+  {
+   "id": "caddy",
+   "name": "Caddy",
+   "icon": "simple:caddy",
+   "color": "#1f88c0",
+   "match": [
+    "caddy",
+    "caddyfile"
+   ]
+  },
+  {
+   "id": "wireguard",
+   "name": "WireGuard",
+   "icon": "simple:wireguard",
+   "color": "#88171a",
+   "match": [
+    "wireguard"
+   ]
+  },
+  {
+   "id": "proxmox",
+   "name": "Proxmox",
+   "icon": "simple:proxmox",
+   "color": "#e57000",
+   "match": [
+    "proxmox",
+    "pve"
+   ]
+  },
+  {
+   "id": "ebay",
+   "name": "eBay",
+   "icon": "simple:ebay",
+   "color": "#e53238",
+   "match": [
+    "ebay"
+   ]
+  },
+  {
+   "id": "timesheet",
+   "name": "Timesheet",
+   "icon": "draw:clock",
+   "color": "#8b96a5",
+   "match": [
+    "timesheet",
+    "timesheets",
+    "time tracking"
+   ]
+  },
+  {
+   "id": "backup",
+   "name": "Backup",
+   "icon": "draw:box",
+   "color": "#8b96a5",
+   "match": [
+    "backup",
+    "backups",
+    "restore"
+   ]
+  },
+  {
+   "id": "mail",
+   "name": "Mail",
+   "icon": "draw:mail",
+   "color": "#8b96a5",
+   "match": [
+    "mail",
+    "email",
+    "smtp",
+    "imap"
+   ]
+  },
+  {
+   "id": "dns",
+   "name": "DNS",
+   "icon": "draw:globe",
+   "color": "#8b96a5",
+   "match": [
+    "dns",
+    "deSEC"
+   ]
+  },
+  {
+   "id": "laptop",
+   "name": "Laptop",
+   "icon": "draw:laptop",
+   "color": "#8b96a5",
+   "match": [
+    "laptop",
+    "macbook",
+    "thinkpad"
+   ]
+  },
+  {
+   "id": "bitwarden",
+   "name": "Bitwarden",
+   "icon": "simple:bitwarden",
+   "color": "#175ddc",
+   "match": [
+    "bitwarden",
+    "vaultwarden"
+   ]
+  },
+  {
+   "id": "slack",
+   "name": "Slack",
+   "icon": "simple:slack",
+   "color": "#e01e5a",
+   "match": [
+    "slack"
+   ]
+  },
+  {
+   "id": "icinga",
+   "name": "Icinga",
+   "icon": "simple:icinga",
+   "color": "#06b0ff",
+   "match": [
+    "icinga",
+    "icinga2"
+   ]
+  },
+  {
+   "id": "exoscale",
+   "name": "Exoscale",
+   "icon": "simple:exoscale",
+   "color": "#da291c",
+   "match": [
+    "exoscale"
+   ]
+  }
+ ]
+}

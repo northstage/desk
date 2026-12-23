@@ -1,0 +1,203 @@
+{
+  "tabs": [
+    {
+      "id": "acme",
+      "label": "acme",
+      "lanes": [
+        "acme",
+        "acme-apply",
+        "acme-ops"
+      ],
+      "match": [
+        "acme-ops-"
+      ],
+      "key": "n",
+      "icon": "chat"
+    },
+    {
+      "id": "globex",
+      "label": "Globex",
+      "domain": "globex.example",
+      "company": "Globex",
+      "lanes": [
+        "globex"
+      ],
+      "match": [
+        "globex"
+      ],
+      "routeTo": "globex",
+      "iconOnly": true,
+      "key": "c",
+      "icon": "shield"
+    },
+    {
+      "id": "initech",
+      "label": "initech",
+      "lanes": [
+        "initech"
+      ],
+      "match": [
+        "initech"
+      ],
+      "domain": "initech.example",
+      "company": "Initech",
+      "iconOnly": true,
+      "key": "l",
+      "icon": "book"
+    },
+    {
+      "id": "web",
+      "label": "Web",
+      "lanes": [
+        "web"
+      ],
+      "match": [],
+      "key": "f",
+      "icon": "monitor"
+    },
+    {
+      "id": "desk",
+      "label": "Desk",
+      "lanes": [
+        "desk"
+      ],
+      "match": [],
+      "key": "d",
+      "icon": "layout"
+    },
+    {
+      "id": "ops",
+      "label": "Ops",
+      "lanes": [
+        "ops"
+      ],
+      "match": [],
+      "key": "b",
+      "icon": "server"
+    },
+    {
+      "id": "sell",
+      "label": "Sell",
+      "lanes": [
+        "sell"
+      ],
+      "match": [],
+      "key": "s",
+      "icon": "tag"
+    },
+    {
+      "id": "customers",
+      "label": "Customers",
+      "lanes": [
+        "customers"
+      ],
+      "match": [],
+      "key": "u",
+      "icon": "users"
+    },
+    {
+      "id": "plan",
+      "label": "Plan",
+      "lanes": [
+        "plan"
+      ],
+      "match": [],
+      "key": "p",
+      "icon": "calendar",
+      "avatarIcon": true
+    },
+    {
+      "id": "infra",
+      "label": "Infra",
+      "lanes": [
+        "infra"
+      ],
+      "match": [],
+      "key": "r",
+      "icon": "cloud"
+    },
+    {
+      "id": "recorder",
+      "label": "Recorder",
+      "lanes": [
+        "recorder"
+      ],
+      "match": [],
+      "key": "e",
+      "icon": "book"
+    },
+    {
+      "id": "ledger",
+      "label": "Ledger",
+      "lanes": [
+        "ledger"
+      ],
+      "match": [],
+      "key": "y",
+      "icon": "layers"
+    },
+    {
+      "id": "amux",
+      "label": "amux",
+      "lanes": [
+        "amux",
+        "dev"
+      ],
+      "match": [],
+      "key": "a",
+      "icon": "terminal"
+    }
+  ],
+  "groups": [
+    {
+      "id": "customers",
+      "label": "Customers",
+      "tabs": [
+        "globex",
+        "initech",
+        "northwind"
+      ],
+      "icon": "users"
+    },
+    {
+      "id": "acme",
+      "label": "Example Org",
+      "tabs": [
+        "acme",
+        "web"
+      ],
+      "icon": "star"
+    },
+    {
+      "id": "org",
+      "label": "Organization",
+      "tabs": [
+        "ops",
+        "jobsearch",
+        "sell"
+      ],
+      "icon": "briefcase"
+    },
+    {
+      "id": "dev",
+      "label": "Dev",
+      "tabs": [
+        "recorder",
+        "ledger",
+        "desk",
+        "plan"
+      ],
+      "icon": "terminal"
+    },
+    {
+      "id": "ops",
+      "label": "Operations",
+      "tabs": [
+        "infra",
+        "amux",
+        "customers"
+      ],
+      "icon": "sliders"
+    }
+  ]
+}

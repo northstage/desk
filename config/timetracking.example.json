@@ -1,0 +1,11 @@
+{
+  "_": "Tabs whose customer is billed by time. A closed or wrapped-up card of these tabs must be time tracked. Key = tab id, value = time system name or null.",
+  "tabs": {
+    "northwind": {
+      "system": "Timesheet"
+    },
+    "initech": {
+      "system": null
+    }
+  }
+}

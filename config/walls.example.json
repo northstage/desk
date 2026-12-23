@@ -1,0 +1,35 @@
+{
+  "lanes": {
+    "northwind": "northwind",
+    "apply": "jobsearch"
+  },
+  "tabs": [
+    {
+      "id": "northwind",
+      "label": "Northwind",
+      "key": "i",
+      "icon": "users",
+      "locked": true,
+      "domain": "northwind.example",
+      "company": "Northwind",
+      "slaMin": 240,
+      "iconOnly": true
+    },
+    {
+      "id": "jobsearch",
+      "label": "Apply",
+      "key": "j",
+      "icon": "briefcase",
+      "locked": true
+    }
+  ],
+  "deny": [
+    {
+      "target": "northwind",
+      "words": [
+        "globex"
+      ]
+    }
+  ],
+  "_": "Example. Copy to the folder named in DESK_CONFIG_DIR as walls.json and adapt. A wall keeps a lane's cards out of All, counts and search; they show only in their own locked tab. 'lanes' maps a lane name to its wall id; 'tabs' are the locked tabs; 'deny' lists words that must never be sent to a target lane."
+}
