@@ -35,7 +35,7 @@ export const SAMPLE = [
   { source: 'issue', lane: 'northwind', ref: 'n1', title: 'Locked tab example (never shown in All)', status: 'needs', body: 'Cards of a walled lane show only in their own locked tab.', ts: now - 30 * min },
 ];
 
-const env = { ...process.env, HOST: '127.0.0.1', PORT: String(port), DESK_DATA: data, DESK_AUTH: 'off', DESK_INTAKE_TOKEN: token, DESK_OWNER: 'Alex', DESK_CONFIG_DIR: '', AMUX_URL: 'http://127.0.0.1:1', DESK_OMARCHY_FILE: '', DESK_DRY_RUN: '1', DESK_AMUX: 'off' };
+const env = { ...process.env, HOST: '127.0.0.1', PORT: String(port), DESK_DATA: data, DESK_AUTH: 'off', DESK_INTAKE_TOKEN: token, DESK_OWNER: 'Alex', DESK_CONFIG_DIR: '', AMUX_URL: 'http://127.0.0.1:1', DESK_OMARCHY_FILE: process.env.DESK_OMARCHY_FILE || '', DESK_DRY_RUN: '1', DESK_AMUX: 'off' };
 const child = spawn(process.execPath, [path.join(root, 'server/main.mjs')], { env, stdio: 'inherit' });
 const stop = () => { child.kill(); fs.rmSync(data, { recursive: true, force: true }); process.exit(0); };
 process.on('SIGINT', stop); process.on('SIGTERM', stop);

@@ -38,7 +38,7 @@ The tests (`node --test`) cover: API and store, wrap-up rules, push encryption (
   `server/push.mjs` Web Push. JSON and static files are gzipped and ETagged.
 - `public/` the whole client: `app.js` (render, keys, dictation), `keys.js` (one key per action, `canDecide`), `md.js`,
   `links.js`, `topics.js`, `sw.js` and `manifest.webmanifest` (installable, notifications).
-- desk can read an [amux](https://github.com/mixpeek/amux) setup (board, messages, sessions) and acts only through the calls the lanes use, so every action stays attributed.
+- **Backends:** desk reads [amux](https://github.com/mixpeek/amux) (board, messages, sessions) and sessions that run in herdr over SSH, and acts only through the calls the lanes already use, so every action stays attributed. Anything else can push items to `POST /api/intake`. Setup and settings: `docs/BACKENDS.md`.
 - **Walls**: lanes listed in `walls.json` never appear in the shared All view, counts or search; they are separate, locked tabs.
 - Lanes push items to `POST /api/intake`: see `docs/LANE-INTAKE.md` (items, drafts, proposals, `checklist`, `kb`).
 - After a crash or a lost state file: `docs/RECOVERY.md`.
