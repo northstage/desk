@@ -6,6 +6,7 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 ## [Unreleased]
 
 ## [0.25.0] - 2026-12-23
+- Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up (#170).
 ### Added
 
 - Standalone mode (#164): `DESK_AMUX=off` runs desk without amux (no board polling, no amux error); `tools/demo.mjs` starts a throw-away desk with made-up sample data; `docs/BACKENDS.md` describes the amux and herdr backends and the HTTP intake.

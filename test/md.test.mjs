@@ -79,3 +79,12 @@ test('proposalOf finds a proposal that waits for a Yes, and nothing else', async
   assert.equal(proposalOf('Done. Nothing needed from you.'), null);
   assert.equal(proposalOf('Proposal: do X.'), null, 'a proposal that does not wait for a yes gets no button');
 });
+test('thumbnail width follows the screen so pictures stay sharp (#170)', async () => {
+  const { thumbWidth } = await import('../public/md.js');
+  assert.equal(thumbWidth(), 900);
+  assert.equal(thumbWidth(390, 1), 900);
+  assert.equal(thumbWidth(390, 3), 1200);
+  assert.equal(thumbWidth(1440, 1), 1200);
+  assert.equal(thumbWidth(1440, 2), 1600);
+  assert.equal(thumbWidth(1920, 2), 1600);
+});

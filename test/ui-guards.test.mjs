@@ -653,7 +653,7 @@ test('performance round 2: detail by change, slim list, thumbnails, not-modified
   assert.match(src, /\?have=/); assert.match(src, /extra\.same && held/);
   assert.match(server, /same: true, key/); assert.match(server, /const slimItem = /); assert.match(server, /delete o\.checklist/);
   assert.match(server, /return jsonTag\(res, req, payload\)/); assert.match(server, /res\.writeHead\(304/);
-  assert.match(server, /thumbPng\(/); assert.match(mdsrc, /\?w=900/); assert.match(mdsrc, /data-full=/);
+  assert.match(server, /thumbPng\(/); assert.match(mdsrc, /thumbWidth/); assert.match(mdsrc, /data-full=/);
   assert.match(store, /flush\(\)/); assert.match(store, /this\.delay \?\? 1000/);
 });
 

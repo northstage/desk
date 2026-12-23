@@ -32,7 +32,9 @@ const marked = new Marked({
 });
 
 // A big screenshot in a thread is shown as a smaller copy (900 px wide, made once by the server); tap opens the full file.
-const thumbSrc = (src) => (/^\/api\/upload\/[\w-]+\.png$/.test(src) ? src + '?w=900' : src);
+// The copy must be at least as wide as the picture is drawn, times the device pixel ratio, or it is upscaled and blurry (#170).
+export const thumbWidth = (vw = 0, dpr = 1) => (vw > 0 ? Math.min(1600, Math.max(900, Math.ceil(Math.min(vw, 1200) * Math.max(1, dpr) / 100) * 100)) : 900);
+const thumbSrc = (src) => (/^\/api\/upload\/[\w-]+\.png$/.test(src) ? src + '?w=' + thumbWidth(globalThis.innerWidth, globalThis.devicePixelRatio) : src);
 const mdCache = new Map(); // the same message is drawn on every poll; parse it once
 export function md(src) {
   const key = String(src ?? '');
