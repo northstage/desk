@@ -7,6 +7,8 @@ customer or project, an "All" tab with the newest on top, and a status on every 
 **dig deeper**, **waiting on others**, **solved**. Live over SSE. Keyboard-first and voice-first: every action has a key,
 one command box takes dictation, and nothing is sent until you confirm with Enter.
 
+**Runs on Linux and macOS, and works great on mobile phones** (same list, same actions, same voice box, installable to the home screen).
+
 Zero dependencies: plain Node (22 or newer) on the server and plain ES modules in the browser. No build step.
 
 ![desk on a desktop, with sample data](docs/screenshots/demo-desktop.png)
