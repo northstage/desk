@@ -1,3 +1,4 @@
+import { pillHtml as agentPill, panelHtml as agentPanel } from './agent.js';
 import { THEMES as BUILTIN_THEMES, BASE } from './themes.js';
 import { themeMode, omarchyToSide } from './palette.mjs';
 import { md, slackMd, readable, proposalOf } from './md.js';
@@ -604,7 +605,7 @@ function setKeep(el, html) {
 }
 let lastActiveTab = '';
 function render() {
-  alertBar();
+  alertBar(); if (typeof drawAgents === 'function') drawAgents();
   const tabs = tabList();
   setKeep($('#tabs'), tabsBar());
   const actKey = st.tab + '|' + (curGroup()?.id || '');
@@ -1566,6 +1567,24 @@ $('#inbox').addEventListener('click', async (e) => {
   } catch (er) { ibx.err = `${a === 'dig' ? 'Dig deeper' : ev.yes && a === 'yes' ? ev.yes : a === 'no' ? 'No' : 'That'} did not go through: ${er.message}`; ibx.data = before; paintInbox(); }
   finally { ibx.busy.delete(id); loadInbox(); load().catch(() => {}); }
 });
+// ---- Customer agents (#172): the pill in the toolbar of a customer tab, and its panel ----
+const AG = { list: [], open: null };
+async function loadAgents() { try { const d = await api('/api/agent/status'); AG.list = d.agents || []; } catch { AG.list = []; } drawAgents(); }
+function drawAgents() {
+  const t = st.tabs.find((x) => x.id === st.tab), lanes = new Set(t?.lanes || []), mine = AG.list.filter((a) => lanes.has(a.lane));
+  const pill = $('#agentpill'), panel = $('#agentpanel'); if (!pill || !panel) return;
+  pill.innerHTML = mine.map((a) => agentPill(a)).join('');
+  const open = mine.find((a) => a.profile === AG.open);
+  panel.hidden = !open; panel.innerHTML = open ? agentPanel(open) : '';
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && AG.open) { AG.open = null; drawAgents(); } });
+document.addEventListener('click', async (e) => {
+  if (e.target.id === 'agentpanel') { AG.open = null; return drawAgents(); }
+  const o = e.target.closest('[data-agent-open]'); if (o) { AG.open = AG.open === o.dataset.agentOpen ? null : o.dataset.agentOpen; return drawAgents(); }
+  if (e.target.closest('[data-agent-close]')) { AG.open = null; return drawAgents(); }
+  const b = e.target.closest('[data-agent-act]'); if (b) { const name = b.closest('[data-agent]').dataset.agent; await fetch(`/api/agent/${name}/${b.dataset.agentAct}`, { method: 'POST' }); setTimeout(loadAgents, b.dataset.agentAct === 'run' ? 1500 : 100); }
+});
+setInterval(() => { if (document.visibilityState === 'visible') loadAgents(); }, 20000); loadAgents();
 setInterval(() => { if (document.visibilityState === 'visible') loadInbox(); }, 20000); loadInbox();
 
 (function dictation() {

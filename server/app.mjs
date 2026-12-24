@@ -111,7 +111,7 @@ import { compileTech, techOf as techOfRaw } from '../public/tech.js';
 import { parseColorsToml, omarchyToSide } from '../public/palette.mjs';
 const wantsGzip = (req) => /\bgzip\b/.test(req?.headers?.['accept-encoding'] || '');
 const GZIP_TYPES = /\.(html|js|css|svg|webmanifest|json)$/;
-export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGroups = [], techReg = [], publicDir, password, noAuth = false, intakeToken, dryRun = false, amuxOff = false, brokerLanes = [], timeTabs = {}, sweepFile = null, herdr = null, runsOn = () => ({}), setRunsOn = () => ({}), purge = { list: amuxPurgeList, apply: amuxPurgeApply }, staleMin = 60, pendingMs = 8000, listenMs = 4000, allowPrivateImg = false, uploadDir = '', omarchyFile = '' }) {
+export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGroups = [], techReg = [], publicDir, password, noAuth = false, intakeToken, dryRun = false, amuxOff = false, brokerLanes = [], timeTabs = {}, sweepFile = null, herdr = null, runsOn = () => ({}), setRunsOn = () => ({}), purge = { list: amuxPurgeList, apply: amuxPurgeApply }, staleMin = 60, pendingMs = 8000, listenMs = 4000, allowPrivateImg = false, uploadDir = '', omarchyFile = '', agents = null }) {
   const customerTabIds = () => [...tabs, ...WALL_TABS].filter((t) => t.company).map((t) => t.id); // tabs of a paying customer carry a company name
   // A lane that pushes its own amux card (source "amux", ref = card id) used to show up twice: the board card and the pushed copy.
   // Both are now one item under the card id. Fold any copy kept under the old id (intake, overrides, thread) into it.
@@ -1022,7 +1022,7 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
     // A new thread the owner started in desk: the lane's first answer waits for him as "needs me", even when the lane marks the card solved. He closes it himself.
     if (b.source === 'desk' && prev?.status === 'waiting' && b.status === 'solved' && Array.isArray(b.messages) && b.messages.length && !b.messages[b.messages.length - 1].me) b = { ...b, status: 'needs' };
     store.s.intake[id] = {
-      id, source: String(b.source).slice(0, 20), lane: normLane(b.lane), title: String(b.title).slice(0, 300),
+      id, ref: id.split(':').slice(2).join(':'), /* always set (#172) */ source: String(b.source).slice(0, 20), lane: normLane(b.lane), title: String(b.title).slice(0, 300),
       question: b.body ? String(b.body).slice(0, 4000) : null, unblocks: b.unblocks || null, nextAction: b.recommendation || null,
       link: httpUrl(b.link), revisit: b.revisit ? (Number(b.revisit) || Date.parse(b.revisit) || null) : null, draft: b.draft ? clip(b.draft, 4000) : null, proposal: b.proposal ? clip(b.proposal, 300) : null, blockedOn: cleanBlocked(b.blockedOn), options: cleanOptions(b.options), mustWait: cleanMustWait(b.mustWait), close: b.close ? true : null, check: b.check ? clip(b.check, 300) : null, agent: b.agent ? String(b.agent).replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40) : null, checklist: cleanChecklist(b.checklist), links: Array.isArray(b.links) ? [...new Set(b.links.map((l) => httpUrl(typeof l === 'string' ? l : l?.url)).filter(Boolean))].slice(0, 10) : null, draftTo: b.draft && b.draftTo ? clip(b.draftTo, 200) : null, draftVia: b.draft && b.draftVia ? clip(b.draftVia, 30) : null, kind: clip(b.kind, 20), topic: clip(b.topic, 40),
       person: b.person && b.person.name ? { name: clip(b.person.name, 80), avatar: httpUrl(b.person.avatar), company: clip(b.person.company, 60), domain: validDomain(b.person.domain) ? b.person.domain.toLowerCase() : null } : null,
@@ -1246,6 +1246,8 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
         return json(res, 404, { error: 'not found' });
       }
       if (!basicOk(req)) { res.writeHead(401, { 'www-authenticate': 'Basic realm="desk"' }); return res.end('login required'); }
+      if (p === '/api/agent/status' && req.method === 'GET') { return json(res, 200, { agents: agents ? agents.status() : [] }); }
+      { const m = /^\/api\/agent\/([a-z0-9-]+)\/(pause|resume|run)$/.exec(p); if (m) { if (req.method !== 'POST') return json(res, 405, { error: 'POST only' }); const ok = agents?.control(m[1], m[2]); return json(res, ok ? 200 : 404, ok ? { ok: true } : { error: 'unknown agent' }); } }
       if (p === '/api/theme/omarchy' && req.method === 'GET') { if (store.s.omarchy) return json(res, 200, store.s.omarchy); res.writeHead(204); return res.end(); } // 204, not 404: the page asks on every load and a 404 shows as an error in the console
       if (p === '/api/stream') {
         res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store', connection: 'keep-alive' });

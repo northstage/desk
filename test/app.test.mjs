@@ -596,7 +596,7 @@ test('outward rule: lanes must show the exact text first; draft recipient and ch
   const h = { authorization: 'Bearer tok' };
   await t.post('/api/intake', { source: 'slack', lane: 'infra', ref: 'd1', title: 'with draft', draft: 'Hi Dana, yes please.', draftTo: 'Dana', draftVia: 'slack dm', recommendation: 'Say yes' }, h);
   await t.post('/api/intake', { source: 'slack', lane: 'infra', ref: 'd1', title: 'with draft', body: 'more', recommendation: 'Say yes' }, h);
-  const it = (await t.get('/api/items?tab=all')).items.find((i) => i.ref === undefined && i.title === 'with draft');
+  const it = (await t.get('/api/items?tab=all')).items.find((i) => i.title === 'with draft');
   assert.equal(it.draftTo, 'Dana'); assert.equal(it.draftVia, 'slack dm');
   const id = encodeURIComponent(it.id);
   await t.post(`/api/items/${id}/action`, { action: 'apply' });

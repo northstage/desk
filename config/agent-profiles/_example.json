@@ -1,0 +1,20 @@
+{
+  "name": "example",
+  "lane": "customer-a",
+  "label": "Customer A",
+  "hours": { "start": "07:00", "end": "18:00", "days": [1, 2, 3, 4, 5], "everyMin": 30 },
+  "region": "ZH",
+  "cap": 25,
+  "approval": "draft",
+  "sources": [
+    { "id": "chat", "label": "Chat", "cmd": ["node", "tools/agent-sources/demo.mjs"], "cardSource": "agent" }
+  ],
+  "dispatch": null,
+  "rules": {
+    "timePushOnly": "time_sync.py",
+    "forbiddenWords": ["lane", "Claude", "desk", "agent"],
+    "genericCards": ["generic-questions"],
+    "outward": ["chat\\.postMessage", "/notes\\b.*POST", "gitlab.*merge"]
+  },
+  "secrets": ["customer-a/chat-token (name only)"]
+}

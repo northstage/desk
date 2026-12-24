@@ -1,0 +1,170 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import http from 'node:http';
+import { spawnSync, spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { normalizeProfile, validateProfile, loadProfiles } from '../server/agent/profile.mjs';
+import { hoursState, nextRun, slotsOfDay } from '../server/agent/hours.mjs';
+import { Ledger } from '../server/agent/ledger.mjs';
+import { evaluate, approvalKey } from '../server/agent/policy.mjs';
+import { createRunner } from '../server/agent/runner.mjs';
+import { createAgents } from '../server/agent/index.mjs';
+import { pillText, panelHtml, barHtml } from '../public/agent.js';
+import { createApp } from '../server/app.mjs';
+import { Amux } from '../server/amux.mjs';
+import { Store } from '../server/store.mjs';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'desk-agent-'));
+const prof = (over = {}) => normalizeProfile({ name: 'acme', lane: 'acme', region: 'ZH', sources: [{ id: 'chat', cmd: ['x'] }], ...over });
+const at = (iso) => new Date(iso); // Zurich winter time is UTC+1
+
+test('profile: defaults, validation, no secret values, only draft approval', () => {
+  const p = prof(); assert.deepEqual(validateProfile(p), []); assert.equal(p.cap, 25); assert.equal(p.hours.everyMin, 30);
+  assert.match(validateProfile(prof({ sources: [] })).join(), /at least one source/);
+  assert.match(validateProfile(prof({ approval: 'auto' })).join(), /draft/);
+  assert.match(validateProfile(prof({ api: { token: 'abcdefghijklmnop12345' } })).join(), /secret/);
+  assert.match(validateProfile(prof({ name: 'Bad Name' })).join(), /name/);
+});
+test('profile: the example loads from a folder, files starting with _ are skipped', () => {
+  assert.equal(loadProfiles(path.join(root, 'config/agent-profiles')).length, 0);
+});
+
+test('hours: Mon to Fri 07:00 to 18:00 Zurich, nothing outside, holidays are off', () => {
+  const p = prof();
+  assert.equal(hoursState(p, at('2026-12-21T05:59:00Z')).open, false); // Mon 06:59 Zurich
+  assert.equal(hoursState(p, at('2026-12-21T06:00:00Z')).open, true);  // Mon 07:00
+  assert.equal(hoursState(p, at('2026-12-21T17:00:00Z')).open, true);  // 18:00
+  assert.equal(hoursState(p, at('2026-12-21T17:01:00Z')).why, 'late');
+  assert.equal(hoursState(p, at('2026-12-19T10:00:00Z')).why, 'weekend');
+  assert.equal(hoursState(p, at('2026-12-25T10:00:00Z')).why, 'holiday'); // Christmas
+  assert.equal(slotsOfDay(p).length, 23);
+  assert.equal(nextRun(p, at('2026-12-18T17:10:00Z')).toISOString(), '2026-12-21T06:00:00.000Z'); // Fri evening -> Mon 07:00
+  assert.equal(nextRun(p, at('2026-12-21T09:10:00Z')).toISOString(), '2026-12-21T09:30:00.000Z');
+});
+
+test('ledger: the claim is atomic, a second claim does not create', () => {
+  const l = new Ledger(tmp());
+  assert.equal(l.claim('slack|C1|1.1', { ref: 'a' }).created, true);
+  assert.equal(l.claim('slack|C1|1.1').created, false);
+  l.update('slack|C1|1.1', { state: 'solved' });
+  assert.deepEqual(l.counts(), { solved: 1 });
+});
+
+test('policy: the hard rules deny, the normal call passes', () => {
+  const p = prof({ stateDir: tmp(), rules: { timePushOnly: 'time_sync.py', forbiddenWords: ['lane', 'Claude'], genericCards: ['generic-questions'], outward: ['chat\\.postMessage'] } });
+  assert.equal(evaluate(p, { tool: 'Bash', command: 'curl -X POST http://d/api/intake/time -d @x.json' }).rule, 'time-push');
+  assert.equal(evaluate(p, { tool: 'Bash', command: 'python3 tools/time_sync.py --proposed notes/proposed.json' }).allow, true);
+  assert.equal(evaluate(p, { tool: 'Bash', command: 'python3 tools/time_sync.py --note "approx 20 min, estimate"' }).rule, 'wording');
+  assert.equal(evaluate(p, { tool: 'Bash', command: 'python3 tools/time_sync.py --note "the lane did it"' }).rule, 'wording');
+  assert.equal(evaluate(p, { tool: 'Bash', command: `curl http://d/api/intake -d '{"ref":"generic-questions","title":"x"}'` }).rule, 'generic-card');
+  assert.equal(evaluate(p, { tool: 'Bash', command: `curl http://d/api/intake -d '{"ref":"desk:acme:1","body":"https://x.slack.com/archives/C0123/p1700000000000100"}'` }).rule, 'card-per-question');
+  assert.equal(evaluate(p, { tool: 'Bash', command: `curl http://d/api/intake -d '{"ref":"https://x.slack.com/archives/C0123/p1700000000000100","body":"https://x.slack.com/archives/C0123/p1700000000000100"}'` }).allow, true);
+  const send = { tool: 'Bash', command: 'curl https://slack.com/api/chat.postMessage -d text=hello' };
+  assert.equal(evaluate(p, send).rule, 'approval');
+  fs.mkdirSync(path.join(p.stateDir, 'approvals')); fs.writeFileSync(path.join(p.stateDir, 'approvals', approvalKey(send.command)), '');
+  assert.equal(evaluate(p, send).allow, true); // the Yes for exactly this text
+  assert.equal(evaluate(p, { tool: 'Read', input: { file_path: '/x' } }).allow, true);
+});
+
+function fakeIntake() { const cards = new Map(), calls = []; return { calls, cards, fn: async (b) => { calls.push(b); if (b.heartbeat) return { ok: true }; const id = `${b.source}:${b.lane}:${b.ref}`; cards.set(id, b); return { ok: true, id }; } }; }
+const items = (...a) => async () => ({ code: 0, out: JSON.stringify({ items: a, cursor: 7 }), err: '', ms: 3 });
+const atMon10 = () => at('2026-12-21T09:00:00Z');
+
+test('runner: new item -> one card; same item again -> quiet, no second card; changed -> follow-up on the same card', async () => {
+  const p = prof({ stateDir: tmp() }), ik = fakeIntake();
+  const it = { key: 'C1|1.1', title: 'Backup question', text: 'how long?', ref: 'p11' };
+  let r = await createRunner({ profile: p, intake: ik.fn, exec: items(it), now: atMon10 }).run();
+  assert.equal(r.kind, 'worked'); assert.equal(r.cards.length, 1);
+  assert.deepEqual(ik.cards.get('agent:acme:p11').tags, ['found-by-agent']);
+  r = await createRunner({ profile: p, intake: ik.fn, exec: items(it), now: atMon10 }).run();
+  assert.equal(r.kind, 'quiet'); assert.equal(r.cards.length, 0);
+  r = await createRunner({ profile: p, intake: ik.fn, exec: items({ ...it, text: 'how long, and restore?' }), now: atMon10 }).run();
+  assert.equal(r.kind, 'worked'); assert.equal(ik.cards.size, 1); // same ref, no duplicate
+  assert.match(ik.cards.get('agent:acme:p11').messages[0].text, /Changed at the source/);
+  assert.ok(ik.calls.some((c) => c.heartbeat && c.complete === true && c.open.includes('p11')));
+});
+test('runner: a failing source is reported, the others still run, state turns to problem', async () => {
+  const p = prof({ stateDir: tmp(), sources: [{ id: 'a', cmd: ['a'] }, { id: 'b', cmd: ['b'] }] }), ik = fakeIntake();
+  const exec = async (cmd) => cmd[0] === 'a' ? { code: 2, out: '', err: 'token expired', ms: 1 } : { code: 0, out: JSON.stringify({ items: [{ key: 'k', title: 't' }] }), err: '', ms: 1 };
+  const rn = createRunner({ profile: p, intake: ik.fn, exec, now: atMon10 }); const r = await rn.run();
+  assert.equal(r.kind, 'failed'); assert.equal(r.sources.a.ok, false); assert.equal(r.sources.b.new, 1);
+  assert.equal(rn.status().state, 'problem'); assert.equal(ik.calls.find((c) => c.heartbeat).complete, false); // never closes cards on a broken run
+});
+test('runner: off hours and pause start nothing; Run now (force) ignores both', async () => {
+  const p = prof({ stateDir: tmp() }); let called = 0; const exec = async () => { called++; return { code: 0, out: '{"items":[]}', err: '', ms: 1 }; };
+  const night = () => at('2026-12-21T22:00:00Z'), rn = createRunner({ profile: p, intake: fakeIntake().fn, exec, now: night });
+  assert.equal((await rn.run()).kind, 'off'); assert.equal(called, 0); assert.equal(rn.status().state, 'off');
+  const day = createRunner({ profile: p, intake: fakeIntake().fn, exec, now: atMon10 }); day.pause();
+  assert.equal((await day.run()).kind, 'paused'); assert.equal(day.status().state, 'paused'); day.resume();
+  assert.equal((await rn.run({ force: true })).kind, 'quiet'); assert.equal(called, 1);
+});
+test('runner: dispatch runs only for new items, stops at the daily cap and says so', async () => {
+  const p = prof({ stateDir: tmp(), cap: 2, dispatch: { cmd: ['agent'] } }), ik = fakeIntake(); let dispatched = 0;
+  const exec = async (cmd, o) => { if (cmd[0] === 'agent') { dispatched++; assert.equal(JSON.parse(o.input).lane, 'acme'); return { code: 0, out: '', err: '', ms: 1 }; } return items({ key: '1', title: 'a' }, { key: '2', title: 'b' }, { key: '3', title: 'c' })(); };
+  const rn = createRunner({ profile: p, intake: ik.fn, exec, now: atMon10 }); const r = await rn.run();
+  assert.equal(r.kind, 'capped'); assert.equal(dispatched, 2); assert.equal(r.cards.length, 3); // all get a card, only 2 get an agent run
+  assert.equal(rn.status().runsToday, 2);
+});
+
+test('ui: pill states, panel and bar build without a browser', () => {
+  const base = { profile: 'acme', lane: 'acme', tz: 'Europe/Zurich', hours: { start: '07:00', end: '18:00', everyMin: 30 }, cap: 25, runsToday: 4, checksToday: 10, today: [{ ts: Date.UTC(2026, 11, 21, 6), kind: 'quiet' }, { ts: Date.UTC(2026, 11, 21, 6, 30), kind: 'worked' }], sources: [{ id: 'c', label: 'Chat', ok: false, error: 'token expired' }], ledger: { carded: 2 }, log: [{ ts: '2026-12-21T09:02:00Z', action: 'card', ref: 'p11', kind: 'new' }, { ts: '2026-12-21T09:03:00Z', decision: 'deny', rule: 'approval', reason: 'no Yes' }] };
+  assert.equal(pillText({ ...base, state: 'working', step: 'sources' }).cls, 'run');
+  assert.match(pillText({ ...base, state: 'problem' }).detail, /Chat failed/);
+  assert.equal(pillText({ ...base, state: 'off', next: Date.UTC(2026, 11, 28, 6) }).label, 'Off hours');
+  assert.equal(pillText({ ...base, state: 'paused' }).cls, 'warn');
+  const h = panelHtml({ ...base, state: 'idle', next: Date.UTC(2026, 11, 21, 9, 30) });
+  assert.match(h, /4 of 25/); assert.match(h, /blocked/); assert.match(h, /data-agent-act="run"/); assert.match(h, /Opened card for p11/);
+  assert.equal((barHtml(base).match(/<i /g) || []).length, 23);
+});
+
+async function deskServer() {
+  const mock = http.createServer((req, res) => res.end(req.url === '/api/board' ? '[]' : '{}'));
+  await new Promise((r) => mock.listen(0, '127.0.0.1', r));
+  const dataDir = tmp(), profilesDir = path.join(dataDir, 'agent-profiles'); fs.mkdirSync(profilesDir, { recursive: true });
+  const started = [];
+  const agents = createAgents({ profilesDir, dataDir, root, launch: (n, f) => started.push([n, f]), now: atMon10 });
+  const app = createApp({ amux: new Amux(`http://127.0.0.1:${mock.address().port}`), store: new Store(null), tabs: [{ id: 'acme', label: 'Acme', lanes: ['acme'] }], publicDir: path.join(root, 'public'), password: 'pw', intakeToken: 'tok', agents });
+  await app.refresh(); await new Promise((r) => app.server.listen(0, '127.0.0.1', r));
+  const base = `http://127.0.0.1:${app.server.address().port}`, auth = { authorization: 'Basic ' + Buffer.from('owner:pw').toString('base64') };
+  return { base, auth, dataDir, profilesDir, started, close: () => { app.server.close(); mock.close(); } };
+}
+test('integration: the real CLI check creates a card in a running desk, a second check adds nothing, the panel API shows it', async (t) => {
+  const d = await deskServer(); t.after(d.close);
+  const src = path.join(d.dataDir, 'src.mjs'); fs.writeFileSync(src, `console.log(JSON.stringify({items:[{key:'T1',title:'Backup question',text:'how long?',ref:'t1'}],cursor:1}))`);
+  const pf = path.join(d.profilesDir, 'acme.json'); fs.writeFileSync(pf, JSON.stringify({ name: 'acme', lane: 'acme', region: 'ZH', sources: [{ id: 'chat', label: 'Chat', cmd: [process.execPath, src] }] }));
+  const run = () => new Promise((res) => { const c = spawn(process.execPath, [path.join(root, 'tools/agent-run.mjs'), 'acme', '--now'], { env: { ...process.env, DESK_URL: d.base, DESK_INTAKE_TOKEN: 'tok', DESK_DATA: d.dataDir } }); let out = '', err = ''; c.stdout.on('data', (x) => (out += x)); c.stderr.on('data', (x) => (err += x)); c.on('close', (status) => res({ status, stdout: out, stderr: err })); }); // async: the desk runs in this process, a blocking spawn would deadlock
+  let r = await run(); assert.equal(r.status, 0, r.stderr); assert.equal(JSON.parse(r.stdout).cards, 1);
+  r = await run(); assert.equal(JSON.parse(r.stdout).kind, 'quiet'); assert.equal(JSON.parse(r.stdout).cards, 0);
+  const items = await fetch(d.base + '/api/items?tab=all&status=open', { headers: d.auth }).then((x) => x.json());
+  assert.equal(items.items.filter((x) => x.title === 'Backup question').length, 1);
+  const hb = await fetch(d.base + '/api/agent/status', { headers: d.auth }).then((x) => x.json());
+  assert.equal(hb.agents.length, 0); // profiles are read at start: this desk started before the file existed
+});
+test('integration: status API, pause, resume and run now through the real desk', async (t) => {
+  const d = await deskServer(); t.after(d.close); // a desk that starts with a profile
+  fs.writeFileSync(path.join(d.profilesDir, 'acme.json'), JSON.stringify({ name: 'acme', lane: 'acme', region: 'ZH', sources: [{ id: 'chat', cmd: ['x'] }] }));
+  const mock = http.createServer((q, s) => s.end(q.url === '/api/board' ? '[]' : '{}')); await new Promise((r) => mock.listen(0, '127.0.0.1', r)); t.after(() => mock.close());
+  const started = [], agents = createAgents({ profilesDir: d.profilesDir, dataDir: d.dataDir, root, launch: (n, f) => started.push([n, f]), now: atMon10 });
+  const app = createApp({ amux: new Amux(`http://127.0.0.1:${mock.address().port}`), store: new Store(null), tabs: [], publicDir: path.join(root, 'public'), password: 'pw', intakeToken: 'tok', agents });
+  await new Promise((r) => app.server.listen(0, '127.0.0.1', r)); t.after(() => app.server.close());
+  const base = `http://127.0.0.1:${app.server.address().port}`, auth = { authorization: 'Basic ' + Buffer.from('owner:pw').toString('base64') };
+  const st = () => fetch(base + '/api/agent/status', { headers: auth }).then((x) => x.json()).then((j) => j.agents[0]);
+  assert.equal((await fetch(base + '/api/agent/status')).status, 401);
+  assert.equal((await st()).state, 'idle');
+  await fetch(base + '/api/agent/acme/pause', { method: 'POST', headers: auth }); assert.equal((await st()).state, 'paused');
+  await fetch(base + '/api/agent/acme/resume', { method: 'POST', headers: auth }); assert.equal((await st()).state, 'idle');
+  await fetch(base + '/api/agent/acme/run', { method: 'POST', headers: auth }); assert.deepEqual(started, [['acme', true]]);
+  assert.equal((await fetch(base + '/api/agent/nope/run', { method: 'POST', headers: auth })).status, 404);
+  agents.tick(); agents.tick(); assert.equal(started.length, 2); // 10:00 Zurich is a slot: one start, not two
+});
+test('hook CLI: denies a direct time push with exit 2, allows time_sync.py, writes the audit log', () => {
+  const dir = tmp(), pf = path.join(dir, 'acme.json'); fs.writeFileSync(pf, JSON.stringify({ name: 'acme', lane: 'acme', sources: [{ id: 'c', cmd: ['x'] }], rules: { timePushOnly: 'time_sync.py' } }));
+  const hook = (command) => spawnSync(process.execPath, [path.join(root, 'tools/agent-hook.mjs')], { input: JSON.stringify({ tool_name: 'Bash', tool_input: { command } }), env: { ...process.env, DESK_AGENT_PROFILE_FILE: pf, DESK_AGENT_STATE: path.join(dir, 's') }, encoding: 'utf8' });
+  const bad = hook('curl -X POST http://d/api/intake/time -d @x'); assert.equal(bad.status, 2); assert.match(bad.stderr, /time_sync\.py/);
+  assert.equal(hook('python3 tools/time_sync.py').status, 0);
+  assert.equal(fs.readFileSync(path.join(dir, 's/audit.jsonl'), 'utf8').trim().split('\n').length, 2);
+});

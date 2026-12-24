@@ -5,6 +5,14 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-24
+- Customer work agent: a generic, reusable agent for lanes with a customer and business hours. Every 30 minutes, Monday to Friday 07:00 to 18:00 (per profile, with public holidays), plain code asks the sources what changed since a cursor and compares it with a ledger of seen items, so a quiet check costs no model call. A new request gets its own card (`found-by-agent`), a change goes to the same card as a follow-up, never a duplicate. A model agent starts only for new or changed items, below a daily cap, through the profile's dispatch command. Everything outward stays a draft until the owner says Yes.
+- A profile per customer (`<data>/agent-profiles/<name>.json`, example in `config/agent-profiles/_example.json`): sources as commands that print `{items:[...]}`, hours, cap, rules, secret names only. Desk starts the checks itself, no cron needed; `tools/agent-run.mjs <profile> [--now]` runs one check.
+- The agent pill in the toolbar of the customer's tab (working, idle with next check, off hours, paused, problem) and a panel with today's checks, budget, source health and an activity log, with Pause, Resume and Run now.
+- Rules as code (`tools/agent-hook.mjs`, a PreToolUse hook): no direct time push, no estimate wording in time text, no standing card for a Slack question, no outward send without a Yes on the exact text. Each decision goes to an audit log.
+- New `test/agent.test.mjs`: unit tests plus integration tests that run the real check script against a real desk, the status API and the hook script.
+- Every card now stores its `ref`, so a copy of a card pushed by a lane no longer creates a duplicate.
+
 ## [0.25.0] - 2026-12-23
 - Collapsed text (recommendation, card text) is cut after whole lines with an ellipsis instead of in the middle of a line.
 - Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up.
