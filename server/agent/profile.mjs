@@ -16,6 +16,8 @@ export function validateProfile(p) {
   if (!(p.hours.everyMin >= 5)) e.push('hours.everyMin at least 5');
   if (!Number.isInteger(p.cap) || p.cap < 1) e.push('cap: a whole number of at least 1');
   if (!p.sources.length) e.push('at least one source');
+  if (p.dispatch && !(Array.isArray(p.dispatch.cmd) && p.dispatch.cmd.length)) e.push('dispatch.cmd must be an array');
+  if (p.dispatch && p.ai && !(Array.isArray(p.ai.cmd) && p.ai.cmd.length)) e.push('ai.cmd must be an array (the Claude launcher)');
   for (const s of p.sources) { if (!s.id || !Array.isArray(s.cmd) || !s.cmd.length) e.push(`source ${s.id || '?'}: id and cmd (array) required`); }
   if (p.approval !== 'draft') e.push('approval: only "draft" is allowed (every outward text waits for a Yes)');
   const flat = JSON.stringify(p);

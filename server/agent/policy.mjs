@@ -16,6 +16,12 @@ export function approved(profile, text) { return !!profile.stateDir && fs.exists
 export function evaluate(profile, call) {
   const r = profile.rules, txt = textOf(call);
   const deny = (rule, reason) => ({ allow: false, rule, reason });
+  // Read-only whitelist for shell calls of the AI step: the command must match one of ai.bashAllow (anchored regexes) and carry no chaining or substitution.
+  if (call.tool === 'Bash' && Array.isArray(profile.ai?.bashAllow) && profile.ai.bashAllow.length) {
+    const c = String(call.command || '').trim();
+    if (/[;&|`><\n]|\$\(/.test(c)) return deny('bash-allow', 'no chaining, pipes, redirects or substitution');
+    if (!profile.ai.bashAllow.some((re) => new RegExp(re).test(c))) return deny('bash-allow', 'this command is not on the read-only list for this agent');
+  }
   if (r.timePushOnly && /\/api\/intake\/time/.test(txt) && !txt.includes(r.timePushOnly)) return deny('time-push', `time goes to desk only through ${r.timePushOnly}`);
   if (/\/api\/intake\/time|time_sync|timesheet|proposed-/.test(txt) || r.checkWordsEverywhere) {
     const words = (r.forbiddenWords || []).find((w) => new RegExp(`\\b${w}\\b`, 'i').test(txt));

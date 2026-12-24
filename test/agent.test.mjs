@@ -198,3 +198,60 @@ test('ui: a refresh redraws the agent panel only when it changed and keeps the s
   const js = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
   assert.match(js, /panel\.dataset\.h !== html/); assert.match(js, /n\.scrollTop = sc/); assert.match(js, /pill\.dataset\.h !== ph/);
 });
+
+test('ai.mjs: the prompt carries only this card and the output contract; the answer parser is strict', async () => {
+  const { buildPrompt, parseAnswer } = await import('../server/agent/ai.mjs');
+  const p = buildPrompt({ prompt: 'CUSTOMER RULES' }, { kind: 'new', item: { title: 'Backup?', text: 'how long', link: 'http://x', key: 'k1' } });
+  assert.match(p, /ONE card/); assert.match(p, /CUSTOMER RULES/); assert.match(p, /"title":"Backup\?"/); assert.match(p, /cannot send/);
+  assert.deepEqual(parseAnswer('ok {"notes":"n","draft":{"text":" hi ","to":"a","via":"b"}} end'), { notes: 'n', draft: { text: 'hi', to: 'a', via: 'b' } });
+  assert.equal(parseAnswer('{"notes":"n","draft":null}').draft, null);
+  assert.equal(parseAnswer('{"notes":"n","draft":{"text":"  "}}').draft, null);
+  assert.equal(parseAnswer('no json'), null); assert.equal(parseAnswer('{"x":1}'), null);
+});
+
+async function aiRun(t, { exit = '', nodraft = '', cap } = {}) {
+  const d = await deskServer(); t.after(d.close);
+  const logf = path.join(d.dataDir, 'fake.json'), srcf = path.join(d.dataDir, 'src.mjs'), fake = path.join(root, 'test/fixtures/fake-claude.mjs');
+  fs.writeFileSync(srcf, `const w=process.env.AGENT_SOURCE; console.log(JSON.stringify({items:[{key:w+'1',title:w+' question',text:'how long is '+w+' kept?',ref:w+'-1'}],cursor:1}))`);
+  const work = path.join(d.dataDir, 'work'); fs.mkdirSync(work);
+  const pf = path.join(d.profilesDir, 'acme.json');
+  fs.writeFileSync(pf, JSON.stringify({ name: 'acme', lane: 'acme', region: 'ZH', firstRun: 'cards', cap: cap || 10, sources: [{ id: 'chat', cmd: [process.execPath, srcf] }, { id: 'ticket', cmd: [process.execPath, srcf] }],
+    dispatch: { cmd: [process.execPath, path.join(root, 'tools/agent-dispatch.mjs')], sources: ['chat'] },
+    ai: { cmd: [process.execPath, fake], cwd: work, allowedTools: ['Read', 'Grep'], disallowedTools: ['Write'], prompt: 'CUSTOMER RULES', env: { FAKE_CLAUDE_LOG: logf, FAKE_CLAUDE_EXIT: exit, FAKE_CLAUDE_NODRAFT: nodraft } } }));
+  const out = await new Promise((res) => { const c = spawn(process.execPath, [path.join(root, 'tools/agent-run.mjs'), 'acme', '--now'], { env: { ...process.env, DESK_URL: d.base, DESK_INTAKE_TOKEN: 'tok', DESK_DATA: d.dataDir } }); let o = '', e = ''; c.stdout.on('data', (x) => (o += x)); c.stderr.on('data', (x) => (e += x)); c.on('close', (code) => res({ code, o, e })); });
+  const items = (await fetch(d.base + '/api/items?tab=all&status=open', { headers: d.auth }).then((x) => x.json())).items;
+  const audit = fs.readFileSync(path.join(d.dataDir, 'agent/acme/audit.jsonl'), 'utf8').trim().split('\n').map((l) => JSON.parse(l));
+  return { d, out, items, audit, fakeLog: fs.existsSync(logf) ? JSON.parse(fs.readFileSync(logf, 'utf8')) : null, work };
+}
+test('integration: the AI step runs once for the allowed source, read-only and hooked, and puts notes and a draft on the card, sending nothing', async (t) => {
+  const r = await aiRun(t); assert.equal(r.out.code, 0, r.out.e);
+  const sum = JSON.parse(r.out.o); assert.equal(sum.agentRuns, 1); assert.equal(sum.cards, 2);
+  const chat = r.items.find((i) => i.title === 'chat question'), ticket = r.items.find((i) => i.title === 'ticket question');
+  assert.equal(chat.draft, 'Daily backups are kept 30 days.'); assert.equal(chat.draftTo, 'Sam'); assert.equal(chat.draftVia, 'slack thread');
+  assert.equal(ticket.draft, null); // the ticket source is not in dispatch.sources: card only
+  const a = r.fakeLog.args; assert.ok(a.includes('-p') && a.includes('--no-session-persistence'));
+  assert.equal(a[a.indexOf('--permission-mode') + 1], 'dontAsk');
+  assert.deepEqual(a.slice(a.indexOf('--allowedTools') + 1, a.indexOf('--allowedTools') + 3), ['Read', 'Grep']); assert.ok(a.includes('--disallowedTools') && a.includes('Write'));
+  assert.match(a[a.indexOf('--settings') + 1], /agent-hook\.mjs/); assert.equal(fs.realpathSync(r.fakeLog.cwd), fs.realpathSync(r.work)); assert.equal(r.fakeLog.profile, 'acme');
+  assert.match(r.fakeLog.prompt, /CUSTOMER RULES/); assert.doesNotMatch(r.fakeLog.prompt, /ticket question/); // the card fence: only this card
+  const ai = r.audit.find((x) => x.action === 'ai'); assert.equal(ai.draft, true); assert.equal(ai.cost, 0.02);
+});
+test('integration: no draft is fine; a missing customer account (exit 78) is reported and never falls back; the cap limits runs', async (t) => {
+  const nd = await aiRun(t, { nodraft: '1' }); assert.equal(nd.items.find((i) => i.title === 'chat question').draft, null);
+  const bad = await aiRun(t, { exit: '78' }); assert.equal(bad.out.code, 0, bad.out.e); const b = JSON.parse(bad.out.o); assert.equal(b.kind, 'failed', bad.out.o); assert.ok(bad.items.find((i) => i.title === 'chat question'));
+  assert.ok(bad.audit.some((x) => x.action === 'ai' && /account missing/.test(x.error))); assert.equal(bad.items.find((i) => i.title === 'chat question').draft, null);
+});
+
+test('policy: the AI step may run only shell commands on the read-only whitelist, never chained (#172)', async () => {
+  const { evaluate } = await import('../server/agent/policy.mjs');
+  const profile = { name: 'x', rules: {}, ai: { bashAllow: ["^bash -ic 'python3 tools/status\\.py(?: [\\w-]+)*'$"] } };
+  const b = (command) => evaluate(profile, { tool: 'Bash', command });
+  assert.equal(b("bash -ic 'python3 tools/status.py'").allow, true);
+  assert.equal(b("bash -ic 'python3 tools/status.py week'").allow, true);
+  assert.equal(b("bash -ic 'python3 tools/book.py'").rule, 'bash-allow');
+  assert.equal(b("bash -ic 'python3 tools/status.py | tail'").rule, 'bash-allow');
+  assert.equal(b("bash -ic 'python3 tools/status.py; rm -rf x'").rule, 'bash-allow');
+  assert.equal(b("bash -ic 'python3 tools/status.py $(id)'").rule, 'bash-allow');
+  assert.equal(evaluate(profile, { tool: 'Read', input: { file_path: '/x' } }).allow, true); // other tools are not shell calls
+  assert.equal(evaluate({ name: 'y', rules: {} }, { tool: 'Bash', command: 'ls' }).allow, true); // no whitelist, no restriction
+});

@@ -70,7 +70,8 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
     }
     if (work.length && profile.dispatch?.cmd) {
       writeJson(lockFile, { since: Date.now(), step: 'agent' });
-      for (const w of work) {
+      const aiWork = work.filter((w) => !profile.dispatch.sources || profile.dispatch.sources.includes(w.source.id)).slice(0, profile.dispatch.maxPerCheck || 3); // stage A: only the listed sources, a few per check
+      for (const w of aiWork) {
         if (usedRuns + rec.agentRuns >= profile.cap) { rec.capped = true; audit({ action: 'capped', cap: profile.cap }); break; }
         const res = await exec(profile.dispatch.cmd, { input: JSON.stringify({ profile: profile.name, lane: profile.lane, kind: w.kind, cardId: w.cardId, key: w.key, item: w.item }), env: { AGENT_PROFILE: profile.name }, timeoutS: profile.dispatch.timeoutS || 900 });
         rec.agentRuns++; audit({ action: 'dispatch', card: w.cardId, code: res.code });

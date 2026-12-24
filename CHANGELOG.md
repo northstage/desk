@@ -21,6 +21,8 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up.
 ### Added
 
+- The AI step of a customer agent (stage A): one fresh read-only Claude session per new or changed item, on the customer's own account and in the customer's own working directory, with a read-only shell whitelist enforced in code. It writes notes and an optional draft to the card; the draft waits for approval and nothing is sent. Limited to the sources a profile names, a few per check, and the daily cap.
+
 - Standalone mode: `DESK_AMUX=off` runs desk without amux (no board polling, no amux error); `tools/demo.mjs` starts a throw-away desk with made-up sample data; `docs/BACKENDS.md` describes the amux and herdr backends and the HTTP intake.
 - New logo, a stack of cards with the needs-you badge, as SVG favicon and app icons.
 - Card action row: the low-priority buttons hide earlier so the row never overlaps.

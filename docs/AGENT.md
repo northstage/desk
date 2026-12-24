@@ -17,3 +17,13 @@ Reading, notes, drafts and desk updates run alone. Every outward text (chat, mai
 
 ## Status
 The pill and panel use `GET /api/agent/status`; `POST /api/agent/<name>/pause|resume|run`.
+
+
+## The AI step (stage A)
+
+With `dispatch` and `ai` in the profile, each new or changed item from a source listed in `dispatch.sources` (at most `dispatch.maxPerCheck` per check, and never beyond the daily `cap`) starts `tools/agent-dispatch.mjs`. It runs one fresh, headless `claude -p` session per card, in the customer's own working directory and on the customer's own Claude account (the launcher in `ai.cmd`, for example a per-lane wrapper that refuses with exit 78 instead of falling back to another account).
+
+- The session is read-only: `ai.allowedTools` and `ai.disallowedTools`, permission mode `dontAsk`, and a PreToolUse hook (`tools/agent-hook.mjs`) that enforces the hard rules in code. For shell calls, `ai.bashAllow` is a list of anchored regexes; a command that matches none of them, or that chains, pipes, redirects or substitutes, is refused.
+- The session sees only its own card (the card fence) plus the customer's rules text in `ai.prompt`.
+- It answers with one JSON object: `notes` (facts for the owner) and an optional `draft` (`text`, `to`, `via`). The dispatch step writes both to the card; the draft waits for the owner's Yes. Nothing is ever sent by the session.
+- Every run is in `audit.jsonl` (`action: ai`: duration, cost, turns, whether a draft came out, or the error), and the panel's activity log shows it.
