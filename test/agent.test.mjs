@@ -193,3 +193,8 @@ test('ui: the agent panel sits between the tab bar and the message box, scrolls 
   assert.doesNotMatch(css, /#agentpanel[^}]*100vh/);
   assert.match(js, /placeAgentPanel/); assert.match(js, /closest\('\.agentp'\)/);
 });
+
+test('ui: a refresh redraws the agent panel only when it changed and keeps the scroll position (#175)', () => {
+  const js = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
+  assert.match(js, /panel\.dataset\.h !== html/); assert.match(js, /n\.scrollTop = sc/); assert.match(js, /pill\.dataset\.h !== ph/);
+});

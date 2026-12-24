@@ -1576,9 +1576,11 @@ window.addEventListener('resize', () => { if (AG.open) drawAgents(); });
 function drawAgents() {
   const t = st.tabs.find((x) => x.id === st.tab), mine = agentsForTab(AG.list, t);
   const pill = $('#agentpill'), panel = $('#agentpanel'); if (!pill || !panel) return;
-  pill.innerHTML = mine.map((a) => agentPill(a)).join('');
-  const open = mine.find((a) => a.profile === AG.open);
-  panel.hidden = !open; panel.innerHTML = open ? agentPanel(open) : '';
+  const ph = mine.map((a) => agentPill(a)).join(''); if (pill.dataset.h !== ph) { pill.dataset.h = ph; pill.innerHTML = ph; }
+  const open = mine.find((a) => a.profile === AG.open), html = open ? agentPanel(open) : '';
+  panel.hidden = !open;
+  // Draw only when something changed, and keep the scroll position: a refresh every few seconds must never throw the reader back to the top (#175).
+  if (panel.dataset.h !== html) { const sc = panel.querySelector('.agentp')?.scrollTop || 0, same = panel.dataset.open === (AG.open || ''); panel.dataset.h = html; panel.dataset.open = AG.open || ''; panel.innerHTML = html; if (open && same) { const n = panel.querySelector('.agentp'); if (n) n.scrollTop = sc; } }
   if (open) placeAgentPanel(panel);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && AG.open) { AG.open = null; drawAgents(); } });
