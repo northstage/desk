@@ -185,10 +185,11 @@ test('hook CLI: denies a direct time push with exit 2, allows time_sync.py, writ
   assert.equal(fs.readFileSync(path.join(dir, 's/audit.jsonl'), 'utf8').trim().split('\n').length, 2);
 });
 
-test('ui: the agent panel scrolls on a phone: bottom sheet above the tab bar and composer, dynamic viewport height, sticky header with Close', () => {
-  const css = fs.readFileSync(path.join(root, 'public/style.css'), 'utf8');
-  assert.match(css, /#agentpanel\{position:fixed;inset:0;z-index:70;/);
-  assert.match(css, /#agentpanel \.agentp\{[^}]*max-height:calc\(100dvh - 80px\);overflow-y:auto;overscroll-behavior:contain/);
-  assert.match(css, /@media\(max-width:700px\)\{[^\n]*#agentpanel\{padding:0;align-items:flex-end\}[^\n]*max-height:88dvh[^\n]*\.agentp \.ahead\{position:sticky;top:0/);
+test('ui: the agent panel sits between the tab bar and the message box, scrolls inside, never blocks taps outside it (#174)', () => {
+  const css = fs.readFileSync(path.join(root, 'public/style.css'), 'utf8'), js = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
+  assert.match(css, /#agentpanel\{position:fixed;left:0;right:0;top:var\(--agtop,56px\);bottom:var\(--agbot,0px\);[^}]*pointer-events:none\}#agentpanel \.agentp\{pointer-events:auto\}/);
+  assert.match(css, /#agentpanel \.agentp\{[^}]*max-height:100%;overflow-y:auto;overscroll-behavior:contain/);
+  assert.match(css, /\.agentp \.ahead\{position:sticky;top:0/);
   assert.doesNotMatch(css, /#agentpanel[^}]*100vh/);
+  assert.match(js, /placeAgentPanel/); assert.match(js, /closest\('\.agentp'\)/);
 });

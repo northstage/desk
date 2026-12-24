@@ -1570,16 +1570,20 @@ $('#inbox').addEventListener('click', async (e) => {
 // ---- Customer agents (#172): the pill in the toolbar of a customer tab, and its panel ----
 const AG = { list: [], open: null };
 async function loadAgents() { try { const d = await api('/api/agent/status'); AG.list = d.agents || []; } catch { AG.list = []; } drawAgents(); }
+// The sheet sits between the tab bar and the message box, so neither is covered and both stay tappable.
+function placeAgentPanel(panel) { const nav = $('#tabs')?.getBoundingClientRect(), foot = document.querySelector('footer')?.getBoundingClientRect(); panel.style.setProperty('--agtop', Math.round(nav ? nav.bottom : 56) + 'px'); panel.style.setProperty('--agbot', Math.round(foot ? Math.max(0, innerHeight - foot.top) : 0) + 'px'); }
+window.addEventListener('resize', () => { if (AG.open) drawAgents(); });
 function drawAgents() {
   const t = st.tabs.find((x) => x.id === st.tab), mine = agentsForTab(AG.list, t);
   const pill = $('#agentpill'), panel = $('#agentpanel'); if (!pill || !panel) return;
   pill.innerHTML = mine.map((a) => agentPill(a)).join('');
   const open = mine.find((a) => a.profile === AG.open);
   panel.hidden = !open; panel.innerHTML = open ? agentPanel(open) : '';
+  if (open) placeAgentPanel(panel);
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && AG.open) { AG.open = null; drawAgents(); } });
 document.addEventListener('click', async (e) => {
-  if (e.target.id === 'agentpanel') { AG.open = null; return drawAgents(); }
+  if (AG.open && !e.target.closest('.agentp') && !e.target.closest('[data-agent-open]')) { AG.open = null; drawAgents(); } // a tap anywhere else closes the sheet and still does what it was aimed at
   const o = e.target.closest('[data-agent-open]'); if (o) { AG.open = AG.open === o.dataset.agentOpen ? null : o.dataset.agentOpen; return drawAgents(); }
   if (e.target.closest('[data-agent-close]')) { AG.open = null; return drawAgents(); }
   const b = e.target.closest('[data-agent-act]'); if (b) { const name = b.closest('[data-agent]').dataset.agent; await fetch(`/api/agent/${name}/${b.dataset.agentAct}`, { method: 'POST' }); setTimeout(loadAgents, b.dataset.agentAct === 'run' ? 1500 : 100); }
