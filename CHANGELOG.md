@@ -12,6 +12,7 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - Rules as code (`tools/agent-hook.mjs`, a PreToolUse hook): no direct time push, no estimate wording in time text, no standing card for a Slack question, no outward send without a Yes on the exact text. Each decision goes to an audit log.
 - New `test/agent.test.mjs`: unit tests plus integration tests that run the real check script against a real desk, the status API and the hook script.
 - The first look at a source only learns what is already there (state `baseline`, no cards), so switching a customer on does not flood the list with old items; a profile can set `firstRun: "cards"`.
+- The agent pill also shows on the tab of a lane whose tab does not list its lanes to the browser (a profile can name its tab with `tab`).
 - Every card now stores its `ref`, so a copy of a card pushed by a lane no longer creates a duplicate.
 
 ## [0.25.0] - 2026-12-23

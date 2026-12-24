@@ -93,7 +93,7 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
     if (l) state = 'working'; else if (isPaused()) state = 'paused'; else if (!hs.open) state = 'off';
     else if (last && last.kind === 'failed' && Object.values(last.sources).some((x) => !x.ok)) state = 'problem';
     return {
-      profile: profile.name, lane: profile.lane, state, step: l?.step || null, since: l?.since || null, why: hs.why, holiday: hs.holiday || null, next: n ? n.getTime() : null, tz: profile.tz,
+      profile: profile.name, lane: profile.lane, tab: profile.tab || profile.lane, state, step: l?.step || null, since: l?.since || null, why: hs.why, holiday: hs.holiday || null, next: n ? n.getTime() : null, tz: profile.tz,
       hours: profile.hours, cap: profile.cap, runsToday: today.reduce((a, r) => a + (r.agentRuns || 0), 0), checksToday: today.filter((r) => ['quiet', 'worked', 'failed', 'capped'].includes(r.kind)).length,
       today: today.map((r) => ({ ts: r.ts, kind: r.kind, cards: r.cards.length, agentRuns: r.agentRuns })), last: last && { ts: last.ts, kind: last.kind, sources: last.sources },
       sources: profile.sources.map((s) => ({ id: s.id, label: s.label || s.id, ...(last?.sources[s.id] ? { ok: last.sources[s.id].ok, new: last.sources[s.id].new, changed: last.sources[s.id].changed, error: last.sources[s.id].error, ts: last.ts } : {}) })),

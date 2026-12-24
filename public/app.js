@@ -1,4 +1,4 @@
-import { pillHtml as agentPill, panelHtml as agentPanel } from './agent.js';
+import { pillHtml as agentPill, panelHtml as agentPanel, agentsForTab } from './agent.js';
 import { THEMES as BUILTIN_THEMES, BASE } from './themes.js';
 import { themeMode, omarchyToSide } from './palette.mjs';
 import { md, slackMd, readable, proposalOf } from './md.js';
@@ -1571,7 +1571,7 @@ $('#inbox').addEventListener('click', async (e) => {
 const AG = { list: [], open: null };
 async function loadAgents() { try { const d = await api('/api/agent/status'); AG.list = d.agents || []; } catch { AG.list = []; } drawAgents(); }
 function drawAgents() {
-  const t = st.tabs.find((x) => x.id === st.tab), lanes = new Set(t?.lanes || []), mine = AG.list.filter((a) => lanes.has(a.lane));
+  const t = st.tabs.find((x) => x.id === st.tab), mine = agentsForTab(AG.list, t);
   const pill = $('#agentpill'), panel = $('#agentpanel'); if (!pill || !panel) return;
   pill.innerHTML = mine.map((a) => agentPill(a)).join('');
   const open = mine.find((a) => a.profile === AG.open);

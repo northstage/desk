@@ -12,7 +12,7 @@ import { Ledger } from '../server/agent/ledger.mjs';
 import { evaluate, approvalKey } from '../server/agent/policy.mjs';
 import { createRunner } from '../server/agent/runner.mjs';
 import { createAgents } from '../server/agent/index.mjs';
-import { pillText, panelHtml, barHtml } from '../public/agent.js';
+import { pillText, panelHtml, barHtml, agentsForTab } from '../public/agent.js';
 import { createApp } from '../server/app.mjs';
 import { Amux } from '../server/amux.mjs';
 import { Store } from '../server/store.mjs';
@@ -119,6 +119,13 @@ test('runner: dispatch runs only for new items, stops at the daily cap and says 
   assert.equal(rn.status().runsToday, 2);
 });
 
+test('ui: a walled tab (no lanes sent to the browser) still gets its agent by tab id', () => {
+  const a = [{ profile: 'acme', lane: 'acme' }, { profile: 'x', lane: 'other', tab: 'special' }];
+  assert.deepEqual(agentsForTab(a, { id: 'acme' }).map((x) => x.profile), ['acme']);
+  assert.deepEqual(agentsForTab(a, { id: 'z', lanes: ['other'] }).map((x) => x.profile), ['x']);
+  assert.deepEqual(agentsForTab(a, { id: 'special' }).map((x) => x.profile), ['x']);
+  assert.deepEqual(agentsForTab(a, { id: 'all' }), []);
+});
 test('ui: pill states, panel and bar build without a browser', () => {
   const base = { profile: 'acme', lane: 'acme', tz: 'Europe/Zurich', hours: { start: '07:00', end: '18:00', everyMin: 30 }, cap: 25, runsToday: 4, checksToday: 10, today: [{ ts: Date.UTC(2026, 11, 21, 6), kind: 'quiet' }, { ts: Date.UTC(2026, 11, 21, 6, 30), kind: 'worked' }], sources: [{ id: 'c', label: 'Chat', ok: false, error: 'token expired' }], ledger: { carded: 2 }, log: [{ ts: '2026-12-21T09:02:00Z', action: 'card', ref: 'p11', kind: 'new' }, { ts: '2026-12-21T09:03:00Z', decision: 'deny', rule: 'approval', reason: 'no Yes' }] };
   assert.equal(pillText({ ...base, state: 'working', step: 'sources' }).cls, 'run');

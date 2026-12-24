@@ -34,3 +34,6 @@ export function panelHtml(a, now = Date.now()) {
     + `<div class="box"><h4>Budget today</h4><div class="arow"><span>Agent runs</span>${meter(a.runsToday, a.cap)}<b>${a.runsToday} of ${a.cap}</b></div><div class="arow"><span>Checks</span>${meter(a.checksToday, checksMax)}<b>${a.checksToday} of ${checksMax}</b></div><div class="small muted">${quiet} quiet checks used no model. At the cap the agent stops and says so.</div><div class="small muted">Ledger: ${led}</div></div>`
     + `<div class="box"><h4>Sources</h4>${src}</div><div class="box"><h4>Activity log</h4>${log}</div></div></div>`;
 }
+
+// Which agents belong to the tab on screen: by lane, or by the tab's id (tabs of walled lanes do not list their lanes to the browser).
+export const agentsForTab = (agents, tab) => agents.filter((a) => (tab?.lanes || []).includes(a.lane) || tab?.id === (a.tab || a.lane));
