@@ -19,7 +19,7 @@ import { Store } from '../server/store.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'desk-agent-'));
-const prof = (over = {}) => normalizeProfile({ name: 'acme', lane: 'acme', region: 'ZH', sources: [{ id: 'chat', cmd: ['x'] }], ...over });
+const prof = (over = {}) => normalizeProfile({ name: 'acme', lane: 'acme', region: 'ZH', firstRun: 'cards', sources: [{ id: 'chat', cmd: ['x'] }], ...over });
 const at = (iso) => new Date(iso); // Zurich winter time is UTC+1
 
 test('profile: defaults, validation, no secret values, only draft approval', () => {
@@ -74,6 +74,15 @@ function fakeIntake() { const cards = new Map(), calls = []; return { calls, car
 const items = (...a) => async () => ({ code: 0, out: JSON.stringify({ items: a, cursor: 7 }), err: '', ms: 3 });
 const atMon10 = () => at('2026-12-21T09:00:00Z');
 
+test('runner: the first look at a source learns the old items without cards, later items get cards', async () => {
+  const p = prof({ stateDir: tmp(), firstRun: 'baseline' }), ik = fakeIntake(); const old = { key: 'old', title: 'Old problem' };
+  let r = await createRunner({ profile: p, intake: ik.fn, exec: items(old), now: atMon10 }).run();
+  assert.equal(r.kind, 'quiet'); assert.equal(r.sources.chat.baseline, 1); assert.equal(ik.cards.size, 0);
+  r = await createRunner({ profile: p, intake: ik.fn, exec: items(old, { key: 'new', title: 'New request' }), now: atMon10 }).run();
+  assert.equal(r.kind, 'worked'); assert.equal(ik.cards.size, 1);
+  const q = prof({ stateDir: tmp(), firstRun: 'cards' }); r = await createRunner({ profile: q, intake: fakeIntake().fn, exec: items(old), now: atMon10 }).run();
+  assert.equal(r.cards.length, 1); // a profile can ask for cards from the start
+});
 test('runner: new item -> one card; same item again -> quiet, no second card; changed -> follow-up on the same card', async () => {
   const p = prof({ stateDir: tmp() }), ik = fakeIntake();
   const it = { key: 'C1|1.1', title: 'Backup question', text: 'how long?', ref: 'p11' };
@@ -135,7 +144,7 @@ async function deskServer() {
 test('integration: the real CLI check creates a card in a running desk, a second check adds nothing, the panel API shows it', async (t) => {
   const d = await deskServer(); t.after(d.close);
   const src = path.join(d.dataDir, 'src.mjs'); fs.writeFileSync(src, `console.log(JSON.stringify({items:[{key:'T1',title:'Backup question',text:'how long?',ref:'t1'}],cursor:1}))`);
-  const pf = path.join(d.profilesDir, 'acme.json'); fs.writeFileSync(pf, JSON.stringify({ name: 'acme', lane: 'acme', region: 'ZH', sources: [{ id: 'chat', label: 'Chat', cmd: [process.execPath, src] }] }));
+  const pf = path.join(d.profilesDir, 'acme.json'); fs.writeFileSync(pf, JSON.stringify({ name: 'acme', lane: 'acme', region: 'ZH', firstRun: 'cards', sources: [{ id: 'chat', label: 'Chat', cmd: [process.execPath, src] }] }));
   const run = () => new Promise((res) => { const c = spawn(process.execPath, [path.join(root, 'tools/agent-run.mjs'), 'acme', '--now'], { env: { ...process.env, DESK_URL: d.base, DESK_INTAKE_TOKEN: 'tok', DESK_DATA: d.dataDir } }); let out = '', err = ''; c.stdout.on('data', (x) => (out += x)); c.stderr.on('data', (x) => (err += x)); c.on('close', (status) => res({ status, stdout: out, stderr: err })); }); // async: the desk runs in this process, a blocking spawn would deadlock
   let r = await run(); assert.equal(r.status, 0, r.stderr); assert.equal(JSON.parse(r.stdout).cards, 1);
   r = await run(); assert.equal(JSON.parse(r.stdout).kind, 'quiet'); assert.equal(JSON.parse(r.stdout).cards, 0);

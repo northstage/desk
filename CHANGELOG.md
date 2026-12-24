@@ -11,6 +11,7 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - The agent pill in the toolbar of the customer's tab (working, idle with next check, off hours, paused, problem) and a panel with today's checks, budget, source health and an activity log, with Pause, Resume and Run now.
 - Rules as code (`tools/agent-hook.mjs`, a PreToolUse hook): no direct time push, no estimate wording in time text, no standing card for a Slack question, no outward send without a Yes on the exact text. Each decision goes to an audit log.
 - New `test/agent.test.mjs`: unit tests plus integration tests that run the real check script against a real desk, the status API and the hook script.
+- The first look at a source only learns what is already there (state `baseline`, no cards), so switching a customer on does not flood the list with old items; a profile can set `firstRun: "cards"`.
 - Every card now stores its `ref`, so a copy of a card pushed by a lane no longer creates a duplicate.
 
 ## [0.25.0] - 2026-12-23

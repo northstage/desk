@@ -49,16 +49,17 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
       const res = await exec(s.cmd, { env: { AGENT_PROFILE: profile.name, AGENT_SOURCE: s.id, AGENT_CURSOR: String(cursors[s.id] ?? '') }, timeoutS: s.timeoutS });
       let parsed = null; if (res.code === 0) { try { parsed = JSON.parse(res.out); } catch { /* reported below */ } }
       if (!parsed || !Array.isArray(parsed.items)) { rec.sources[s.id] = { ok: false, error: res.code === 0 ? 'answer is not {items:[...]}' : `exit ${res.code}: ${res.err}`.slice(0, 200), ms: res.ms }; continue; }
-      let nw = 0, ch = 0;
+      let nw = 0, ch = 0, base = 0; const first = cursors[s.id] === undefined && profile.firstRun !== 'cards'; // the first look at a source only learns what is already there: no flood of cards for old items
       for (const it of parsed.items) {
         if (!it.key || !it.title) continue;
         const key = `${s.id}|${it.key}`, fp = fingerprint(it.fingerprint ?? it.text ?? it.title), c = ledger.claim(key, { source: s.id, fp, state: 'new', ref: it.ref || it.key });
-        if (c.created) { nw++; work.push({ kind: 'new', source: s, item: it, key }); }
+        if (c.created && first) { base++; ledger.update(key, { state: 'baseline' }); }
+        else if (c.created) { nw++; work.push({ kind: 'new', source: s, item: it, key }); }
         else if (c.row.fp !== fp) { ch++; ledger.update(key, { fp, state: c.row.state === 'solved' ? 'new' : c.row.state }); work.push({ kind: 'changed', source: s, item: it, key, cardId: c.row.cardId }); }
         else ledger.update(key, {});
       }
       if (parsed.cursor !== undefined) cursors[s.id] = parsed.cursor;
-      rec.sources[s.id] = { ok: true, new: nw, changed: ch, seen: parsed.items.length, ms: res.ms };
+      rec.sources[s.id] = { ok: true, new: nw, changed: ch, ...(base ? { baseline: base } : {}), seen: parsed.items.length, ms: res.ms };
     }
     for (const w of work) { // a card for every new request, on the same ref when it is a follow-up
       const it = w.item, src = it.source || w.source.cardSource || 'agent';
