@@ -51,7 +51,7 @@ child.on('close', async (code) => {
   audit({ code: 0, ms, cost: j.total_cost_usd ?? null, turns: j.num_turns ?? null, draft: !!ans.draft });
   if (dry) { console.log(JSON.stringify(ans, null, 2)); return; }
   const parts = String(job.cardId || '').split(':'); const source = parts[0], ref = parts.slice(2).join(':');
-  const body = { source, lane: profile.lane, ref, title: String(item.title || ref).slice(0, 200), messages: [{ who: 'agent', ts: Date.now(), text: ans.notes }], ...(ans.draft ? { draft: ans.draft.text, draftTo: ans.draft.to, draftVia: ans.draft.via } : {}) };
+  const body = { source, lane: profile.lane, ref, title: String(item.title || ref).slice(0, 200), tags: ['found-by-agent'], messages: [{ who: 'agent', ts: Date.now(), text: ans.notes }], ...(ans.draft ? { draft: ans.draft.text, draftTo: ans.draft.to, draftVia: ans.draft.via } : {}) };
   const r = await fetch((process.env.DESK_URL || 'http://127.0.0.1:8090') + '/api/intake', { method: 'POST', headers: { authorization: `Bearer ${process.env.DESK_INTAKE_TOKEN || ''}`, 'content-type': 'application/json' }, body: JSON.stringify(body) });
   if (!r.ok) { audit({ error: `desk intake ${r.status}` }); process.exit(4); }
 });

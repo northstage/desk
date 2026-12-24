@@ -227,7 +227,7 @@ test('integration: the AI step runs once for the allowed source, read-only and h
   const r = await aiRun(t); assert.equal(r.out.code, 0, r.out.e);
   const sum = JSON.parse(r.out.o); assert.equal(sum.agentRuns, 1); assert.equal(sum.cards, 2);
   const chat = r.items.find((i) => i.title === 'chat question'), ticket = r.items.find((i) => i.title === 'ticket question');
-  assert.equal(chat.draft, 'Daily backups are kept 30 days.'); assert.equal(chat.draftTo, 'Sam'); assert.equal(chat.draftVia, 'slack thread');
+  assert.ok(chat.tags.includes('found-by-agent')); assert.equal(chat.draft, 'Daily backups are kept 30 days.'); assert.equal(chat.draftTo, 'Sam'); assert.equal(chat.draftVia, 'slack thread');
   assert.equal(ticket.draft, null); // the ticket source is not in dispatch.sources: card only
   const a = r.fakeLog.args; assert.ok(a.includes('-p') && a.includes('--no-session-persistence'));
   assert.equal(a[a.indexOf('--permission-mode') + 1], 'dontAsk');
