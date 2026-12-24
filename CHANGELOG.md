@@ -19,6 +19,10 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 ## [0.25.0] - 2026-12-23
 - Collapsed text (recommendation, card text) is cut after whole lines with an ellipsis instead of in the middle of a line.
 - Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up.
+### Fixed
+
+- Agent checks: an item whose card could not be created is retried on the next check instead of being forgotten, the check reaches desk on its own host address, the AI step finds its launcher outside a login shell, and failed AI runs no longer use up the daily cap.
+
 ### Added
 
 - The AI step of a customer agent (stage A): one fresh read-only Claude session per new or changed item, on the customer's own account and in the customer's own working directory, with a read-only shell whitelist enforced in code. It writes notes and an optional draft to the card; the draft waits for approval and nothing is sent. Limited to the sources a profile names, a few per check, and the daily cap.

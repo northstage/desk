@@ -255,3 +255,17 @@ test('policy: the AI step may run only shell commands on the read-only whitelist
   assert.equal(evaluate(profile, { tool: 'Read', input: { file_path: '/x' } }).allow, true); // other tools are not shell calls
   assert.equal(evaluate({ name: 'y', rules: {} }, { tool: 'Bash', command: 'ls' }).allow, true); // no whitelist, no restriction
 });
+
+test('runner: an item whose card call failed is carded on the next check, never lost; failed AI runs do not use the daily cap (#176)', async () => {
+  const p = prof({ stateDir: tmp(), firstRun: 'cards', dispatch: { cmd: ['disp'] } }), ik = fakeIntake(); let fail = true, dispatched = 0;
+  const it = { key: 'C1|9', title: 'Retry me', text: 't', ref: 'p9' };
+  const intake = async (b) => { if (fail) throw new Error('fetch failed'); return ik.fn(b); };
+  const exec = (cmd, o) => (cmd[0] === 'disp' ? (dispatched++, Promise.resolve({ code: 3, out: '', err: 'no answer', ms: 1 })) : items(it)(cmd, o));
+  let r = await createRunner({ profile: p, intake, exec, now: atMon10 }).run(); assert.equal(r.cards.length, 0);
+  fail = false; r = await createRunner({ profile: p, intake, exec, now: atMon10 }).run();
+  assert.equal(r.cards.length, 1); assert.equal(ik.cards.size, 1); assert.equal(r.agentRuns, 0);
+});
+test('agent tick: the check child reaches desk on its own HOST, and the dispatch step finds the claude launcher in ~/.local/bin (#176)', () => {
+  assert.match(fs.readFileSync(path.join(root, 'server/agent/index.mjs'), 'utf8'), /process\.env\.HOST/);
+  assert.match(fs.readFileSync(path.join(root, 'tools/agent-dispatch.mjs'), 'utf8'), /\.local\/bin/);
+});

@@ -38,7 +38,7 @@ const hookSettings = { hooks: { PreToolUse: [{ matcher: '*', hooks: [{ type: 'co
 const args = [...ai.cmd.slice(1), '-p', '--output-format', 'json', '--no-session-persistence', '--permission-mode', 'dontAsk', '--settings', JSON.stringify(hookSettings),
   ...(ai.allowedTools?.length ? ['--allowedTools', ...ai.allowedTools] : []), ...(ai.disallowedTools?.length ? ['--disallowedTools', ...ai.disallowedTools] : []),
   ...(ai.model ? ['--model', ai.model] : []), ...(ai.maxTurns ? ['--max-turns', String(ai.maxTurns)] : [])];
-const child = spawn(ai.cmd[0], args, { cwd: ai.cwd || root, env: { ...process.env, ...(ai.env || {}), AGENT_PROFILE: profile.name, DESK_AGENT_PROFILE_FILE: file, DESK_AGENT_STATE: profile.stateDir }, stdio: ['pipe', 'pipe', 'pipe'] });
+const child = spawn(ai.cmd[0], args, { cwd: ai.cwd || root, env: { ...process.env, PATH: `${process.env.HOME}/.local/bin:${process.env.PATH || '/usr/bin:/bin'}`, ...(ai.env || {}), AGENT_PROFILE: profile.name, DESK_AGENT_PROFILE_FILE: file, DESK_AGENT_STATE: profile.stateDir }, stdio: ['pipe', 'pipe', 'pipe'] });
 let out = '', err = ''; child.stdout.on('data', (d) => (out += d)); child.stderr.on('data', (d) => (err += d));
 child.stdin.on('error', () => {}); child.stdin.end(buildPrompt(profile, job));
 const t0 = Date.now();

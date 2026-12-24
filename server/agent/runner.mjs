@@ -56,6 +56,7 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
         if (c.created && first) { base++; ledger.update(key, { state: 'baseline' }); }
         else if (c.created) { nw++; work.push({ kind: 'new', source: s, item: it, key }); }
         else if (c.row.fp !== fp) { ch++; ledger.update(key, { fp, state: c.row.state === 'solved' ? 'new' : c.row.state }); work.push({ kind: 'changed', source: s, item: it, key, cardId: c.row.cardId }); }
+        else if (c.row.state === 'new' && !c.row.cardId) { nw++; ledger.update(key, {}); work.push({ kind: 'new', source: s, item: it, key }); } // seen but never carded (the card call failed): try again, never lose it
         else ledger.update(key, {});
       }
       if (parsed.cursor !== undefined) cursors[s.id] = parsed.cursor;
@@ -74,7 +75,7 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
       for (const w of aiWork) {
         if (usedRuns + rec.agentRuns >= profile.cap) { rec.capped = true; audit({ action: 'capped', cap: profile.cap }); break; }
         const res = await exec(profile.dispatch.cmd, { input: JSON.stringify({ profile: profile.name, lane: profile.lane, kind: w.kind, cardId: w.cardId, key: w.key, item: w.item }), env: { AGENT_PROFILE: profile.name }, timeoutS: profile.dispatch.timeoutS || 900 });
-        rec.agentRuns++; audit({ action: 'dispatch', card: w.cardId, code: res.code });
+        if (res.code === 0) rec.agentRuns++; audit({ action: 'dispatch', card: w.cardId, code: res.code });
         if (res.code !== 0) rec.sources[w.source.id].dispatchError = res.err.slice(0, 120);
       }
     }

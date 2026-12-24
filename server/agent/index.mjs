@@ -12,7 +12,7 @@ export function createAgents({ profilesDir, dataDir, root, launch, now = () => n
   for (const p of profiles) p.stateDir = path.join(dataDir, 'agent', p.name);
   const runners = new Map(profiles.map((p) => [p.name, createRunner({ profile: p, intake: async () => ({}), now })]));
   const lastSlot = new Map();
-  const start = launch || ((name, force) => { const c = spawn(process.execPath, [path.join(root, 'tools/agent-run.mjs'), name, ...(force ? ['--now'] : [])], { cwd: root, detached: true, stdio: 'ignore', env: { ...process.env, DESK_URL: process.env.DESK_URL || `http://127.0.0.1:${process.env.PORT || 8080}`, DESK_DATA: dataDir } }); c.unref(); });
+  const start = launch || ((name, force) => { const c = spawn(process.execPath, [path.join(root, 'tools/agent-run.mjs'), name, ...(force ? ['--now'] : [])], { cwd: root, detached: true, stdio: 'ignore', env: { ...process.env, DESK_URL: process.env.DESK_URL || `http://${!process.env.HOST || process.env.HOST === '0.0.0.0' ? '127.0.0.1' : process.env.HOST}:${process.env.PORT || 8080}`, DESK_DATA: dataDir } }); c.unref(); });
   return {
     profiles: () => profiles.map((p) => p.name),
     status: () => profiles.map((p) => runners.get(p.name).status()),
