@@ -34,3 +34,7 @@ A source should give one item per request, not per message: consecutive messages
 
 - **Burst guard:** if one source reports more than `maxNewPerCheck` (default 5) new items in a single check, only the first few get cards. The rest are held in the ledger (state `held`, never analysed) behind one summary card that lists them, and the pill says "N new items held back".
 - **One AI run per person per check:** several new items from the same person wait for the next check instead of starting several sessions.
+
+## Issue correlation
+
+`server/correlate.mjs` compares open cards inside one lane and wall. Exact keys (ticket ids, merge request or issue URLs, Slack message links) mark a duplicate; shared host names only mark a related card. Without a shared key, a tf-idf cosine over the words counts only when it is high, or moderate with the same person or channel within six hours. The newer card points at the older one. `POST /api/dup/merge {id, into}` and `POST /api/dup/notsame {id, other}` are the only ways a suggestion has an effect.

@@ -185,7 +185,7 @@ test('hook CLI: denies a direct time push with exit 2, allows time_sync.py, writ
   assert.equal(fs.readFileSync(path.join(dir, 's/audit.jsonl'), 'utf8').trim().split('\n').length, 2);
 });
 
-test('ui: the agent panel sits between the tab bar and the message box, scrolls inside, never blocks taps outside it (#174)', () => {
+test('ui: the agent panel sits between the tab bar and the message box, scrolls inside, never blocks taps outside it', () => {
   const css = fs.readFileSync(path.join(root, 'public/style.css'), 'utf8'), js = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
   assert.match(css, /#agentpanel\{position:fixed;left:0;right:0;top:var\(--agtop,56px\);bottom:var\(--agbot,0px\);[^}]*pointer-events:none\}#agentpanel \.agentp\{pointer-events:auto\}/);
   assert.match(css, /#agentpanel \.agentp\{[^}]*max-height:100%;overflow-y:auto;overscroll-behavior:contain/);
@@ -194,7 +194,7 @@ test('ui: the agent panel sits between the tab bar and the message box, scrolls 
   assert.match(js, /placeAgentPanel/); assert.match(js, /closest\('\.agentp'\)/);
 });
 
-test('ui: a refresh redraws the agent panel only when it changed and keeps the scroll position (#175)', () => {
+test('ui: a refresh redraws the agent panel only when it changed and keeps the scroll position', () => {
   const js = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
   assert.match(js, /panel\.dataset\.h !== html/); assert.match(js, /n\.scrollTop = sc/); assert.match(js, /pill\.dataset\.h !== ph/);
 });
@@ -242,7 +242,7 @@ test('integration: no draft is fine; a missing customer account (exit 78) is rep
   assert.ok(bad.audit.some((x) => x.action === 'ai' && /account missing/.test(x.error))); assert.equal(bad.items.find((i) => i.title === 'chat question').draft, null);
 });
 
-test('policy: the AI step may run only shell commands on the read-only whitelist, never chained (#172)', async () => {
+test('policy: the AI step may run only shell commands on the read-only whitelist, never chained', async () => {
   const { evaluate } = await import('../server/agent/policy.mjs');
   const profile = { name: 'x', rules: {}, ai: { bashAllow: ["^bash -ic 'python3 tools/status\\.py(?: [\\w-]+)*'$"] } };
   const b = (command) => evaluate(profile, { tool: 'Bash', command });
@@ -256,7 +256,7 @@ test('policy: the AI step may run only shell commands on the read-only whitelist
   assert.equal(evaluate({ name: 'y', rules: {} }, { tool: 'Bash', command: 'ls' }).allow, true); // no whitelist, no restriction
 });
 
-test('runner: an item whose card call failed is carded on the next check, never lost; failed AI runs do not use the daily cap (#176)', async () => {
+test('runner: an item whose card call failed is carded on the next check, never lost; failed AI runs do not use the daily cap', async () => {
   const p = prof({ stateDir: tmp(), firstRun: 'cards', dispatch: { cmd: ['disp'] } }), ik = fakeIntake(); let fail = true, dispatched = 0;
   const it = { key: 'C1|9', title: 'Retry me', text: 't', ref: 'p9' };
   const intake = async (b) => { if (fail) throw new Error('fetch failed'); return ik.fn(b); };
@@ -265,12 +265,12 @@ test('runner: an item whose card call failed is carded on the next check, never 
   fail = false; r = await createRunner({ profile: p, intake, exec, now: atMon10 }).run();
   assert.equal(r.cards.length, 1); assert.equal(ik.cards.size, 1); assert.equal(r.agentRuns, 0);
 });
-test('agent tick: the check child reaches desk on its own HOST, and the dispatch step finds the claude launcher in ~/.local/bin (#176)', () => {
+test('agent tick: the check child reaches desk on its own HOST, and the dispatch step finds the claude launcher in ~/.local/bin', () => {
   assert.match(fs.readFileSync(path.join(root, 'server/agent/index.mjs'), 'utf8'), /process\.env\.HOST/);
   assert.match(fs.readFileSync(path.join(root, 'tools/agent-dispatch.mjs'), 'utf8'), /\.local\/bin/);
 });
 
-test('runner status: a failing AI step or card call turns the pill to Problem with the reason (#176)', async () => {
+test('runner status: a failing AI step or card call turns the pill to Problem with the reason', async () => {
   const p = prof({ stateDir: tmp(), firstRun: 'cards', dispatch: { cmd: ['disp'] } }), ik = fakeIntake();
   const exec = (cmd, o) => (cmd[0] === 'disp' ? Promise.resolve({ code: 127, out: '', err: 'claude: not found', ms: 1 }) : items({ key: 'k1', title: 'T', text: 't', ref: 'r1' })(cmd, o));
   const rn = createRunner({ profile: p, intake: ik.fn, exec, now: atMon10 }); await rn.run();
@@ -278,7 +278,7 @@ test('runner status: a failing AI step or card call turns the pill to Problem wi
   const { pillText } = await import('../public/agent.js'); assert.match(pillText(st).detail, /AI step: claude: not found/);
 });
 
-test('intake: a card the agent found keeps its thread when notes or a merge are pushed later, even without tags (#177)', async (t) => {
+test('intake: a card the agent found keeps its thread when notes or a merge are pushed later, even without tags', async (t) => {
   const d = await deskServer(); t.after(d.close);
   const post = (b) => fetch(d.base + '/api/intake', { method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, body: JSON.stringify({ source: 'agent', lane: 'acme', ref: 'r1', title: 'Q', ...b }) });
   await post({ tags: ['found-by-agent'], messages: [{ who: 'agent', ts: 1, text: 'first notes' }] });
@@ -287,7 +287,7 @@ test('intake: a card the agent found keeps its thread when notes or a merge are 
   const c = items.find((i) => i.title === 'Q'); assert.deepEqual(c.messages.map((m) => m.text), ['first notes', 'merged in']);
 });
 
-test('runner: a burst of new items becomes a few cards plus one summary card, the rest is held and never analysed; one AI run per person per check (#177)', async () => {
+test('runner: a burst of new items becomes a few cards plus one summary card, the rest is held and never analysed; one AI run per person per check', async () => {
   const p = prof({ stateDir: tmp(), firstRun: 'cards', maxNewPerCheck: 3, dispatch: { cmd: ['disp'] } }), ik = fakeIntake(); const ran = [];
   const many = Array.from({ length: 8 }, (_, i) => ({ key: `m${i}`, title: `Msg ${i}`, text: 't', ref: `r${i}`, link: `http://x/${i}`, person: { name: 'Sam' } }));
   const exec = (cmd, o) => (cmd[0] === 'disp' ? (ran.push(JSON.parse(o.input).key), Promise.resolve({ code: 0, out: '', err: '', ms: 1 })) : items(...many)(cmd, o));
@@ -298,4 +298,46 @@ test('runner: a burst of new items becomes a few cards plus one summary card, th
   assert.equal(rn.status().held, 5); assert.equal(rn.ledger.counts().held, 5);
   const { pillText } = await import('../public/agent.js'); assert.match(pillText(rn.status()).detail, /5 new items held back/);
   const r2 = await createRunner({ profile: p, intake: ik.fn, exec, now: atMon10 }).run(); assert.equal(r2.kind, 'quiet'); // held items are not retried or carded later
+});
+
+test('correlate: exact keys, similar wording and unrelated cards are told apart; nothing crosses a lane', async () => {
+  const { keysOf, prepare, suggest, related } = await import('../server/correlate.mjs');
+  const mk = (id, title, ts, extra = {}) => ({ id, title, ts, lane: 'acme', status: 'needs', body: '', ...extra });
+  const t0 = 1_800_000_000_000;
+  const a = mk('a', 'OPS-42 the vault admin panel does not load', t0);
+  const b = mk('b', 'Still no luck with OPS-42, VPN is on', t0 + 600_000);
+  const c = mk('c', 'vault admin panel does not load for me, route missing in the routing table', t0 + 1_200_000, { person: { name: 'Sam' } });
+  const d = mk('d', 'Production deploy of the shop frontend failed on step 3', t0 + 1_300_000);
+  const e = mk('e', 'vault admin panel does not load, route missing in the routing table', t0 - 60_000, { person: { name: 'Sam' } });
+  assert.ok(keysOf(b).has('ticket:OPS-42'));
+  assert.ok(keysOf({ title: 'x', body: 'see https://gitlab.example.org/g/p/-/merge_requests/171?foo=1 and https://x.slack.com/archives/C01/p1234' }).has('url:gitlab.example.org/g/p/-/merge_requests/171'));
+  const rows = prepare([a, b, c, d, e]);
+  const sb = suggest(b, rows); assert.equal(sb.id, 'a'); assert.equal(sb.exact, true); assert.match(sb.reason, /OPS-42/);
+  const sc = suggest(c, rows); assert.equal(sc.id, 'e'); assert.equal(sc.exact, false); assert.ok(sc.score >= 0.5);
+  assert.equal(suggest(d, rows), null); // different topic: no suggestion
+  assert.equal(suggest(a, rows)?.id === 'e' || suggest(a, rows) === null, true); // the older card never points at a newer one
+  assert.equal(suggest(c, rows, { rejected: ['e'] })?.id === 'e', false); // "not the same" is respected
+  const other = prepare([a, { ...b, lane: 'other' }].filter((x) => x.lane === 'acme')); assert.equal(suggest(b, other), null); // other lanes are never in the pool (the app filters by lane and wall)
+  const h = mk('h', 'host problem on web01.example.org', t0), h2 = mk('h2', 'another thing on web01.example.org', t0 + 1);
+  assert.equal(suggest(h2, prepare([h, h2])), null); assert.deepEqual(related(h2, prepare([h, h2])).map((x) => x.id), ['h']); // shared host: related, not a duplicate
+});
+test('integration: the card list carries a duplicate suggestion, Not the same hides it, Merge moves notes and draft and closes the card', async (t) => {
+  const d = await deskServer(); t.after(d.close);
+  const post = (b) => fetch(d.base + '/api/intake', { method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, body: JSON.stringify({ source: 'agent', lane: 'acme', ...b }) });
+  await post({ ref: 'r1', title: 'Backup retention question for SSH-12', body: 'how long are dailies kept', messages: [{ who: 'agent', ts: 1, text: 'notes of the first' }] });
+  await new Promise((r) => setTimeout(r, 20));
+  await post({ ref: 'r2', title: 'Retention again, ticket SSH-12', body: 'asking about SSH-12', draft: 'Daily backups are kept 30 days.', draftTo: 'Sam', draftVia: 'slack thread', messages: [{ who: 'agent', ts: 2, text: 'notes of the second' }] });
+  const list = async () => (await fetch(d.base + '/api/items?tab=all&status=all', { headers: d.auth }).then((x) => x.json())).items;
+  let it = await list(); const second = it.find((i) => i.ref === 'r2'), first = it.find((i) => i.ref === 'r1');
+  assert.equal(second.dup.id, first.id); assert.equal(first.dup, undefined);
+  const jpost = (p, b) => fetch(d.base + p, { method: 'POST', headers: { ...d.auth, 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  await jpost('/api/dup/notsame', { id: second.id, other: first.id }); it = await list(); assert.equal(it.find((i) => i.ref === 'r2').dup, undefined);
+  // a fresh pair to merge
+  await post({ ref: 'r3', title: 'Third mention of SSH-12', body: 'SSH-12 again', draft: 'Another draft', messages: [{ who: 'agent', ts: 3, text: 'notes of the third' }] });
+  it = await list(); const third = it.find((i) => i.ref === 'r3'); assert.ok(third.dup);
+  const bad = await jpost('/api/dup/merge', { id: third.id, into: 'nope' }); assert.equal(bad.status, 400);
+  const ok = await jpost('/api/dup/merge', { id: third.id, into: third.dup.id }); assert.equal(ok.status, 200);
+  it = await list(); const target = it.find((i) => i.id === third.dup.id), gone = it.find((i) => i.id === third.id);
+  assert.equal(gone.status, 'solved'); assert.match(target.messages.at(-1).text, /Merged in from the card/); assert.match(target.messages.at(-1).text, /notes of the third/);
+  assert.equal(target.draft ? target.draft.length > 0 : false, true);
 });

@@ -928,3 +928,5 @@ button.lanelink{background:none;border:0;padding:0;margin:0;font:inherit;color:i
 #agentpill:empty{display:none}
 @media(max-width:700px){#tb{flex-wrap:wrap}#agentpill{flex:1 1 100%;order:-1}#agentpill .apill{max-width:100%;overflow:hidden;text-overflow:ellipsis}#agentpanel{padding:0;align-items:flex-end}#agentpanel .agentp{max-width:none;border-radius:16px 16px 0 0;padding:0 12px 14px}.agentp .ahead{position:sticky;top:0;z-index:2;background:var(--bg);padding:12px 0 8px;margin:0 0 6px;border-bottom:1px solid var(--line)}}
 .agentp .arow .muted,.agentp .arow .badge{white-space:nowrap}
+
+.box.dup{border-left:3px solid var(--waiting)}.box.dup .dact{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.box.dup .dl{font-weight:600}.box.dup .drel{margin-top:6px}

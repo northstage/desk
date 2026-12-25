@@ -1,4 +1,5 @@
 import { groupIncidents, applyCauses, cleanExplains } from './grouping.mjs';
+import { prepare as corrPrepare, suggest as corrSuggest, related as corrRelated } from './correlate.mjs';
 import { HERDR_PROJECTS, HERDR_LANE, HERDR_PROJECT_RE } from './config.mjs';
 import { LANE_RE, amuxPurgeList, amuxPurgeApply, forgetLaneCards } from './lane-purge.mjs';
 import { extractReply, extractSteps, stripAnsi, blockedPrompt } from './listen.mjs';
@@ -1022,7 +1023,7 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
     // A new thread the owner started in desk: the lane's first answer waits for him as "needs me", even when the lane marks the card solved. He closes it himself.
     if (b.source === 'desk' && prev?.status === 'waiting' && b.status === 'solved' && Array.isArray(b.messages) && b.messages.length && !b.messages[b.messages.length - 1].me) b = { ...b, status: 'needs' };
     store.s.intake[id] = {
-      id, ref: id.split(':').slice(2).join(':'), /* always set (#172) */ source: String(b.source).slice(0, 20), lane: normLane(b.lane), title: String(b.title).slice(0, 300),
+      id, ref: id.split(':').slice(2).join(':'), /* always set */ source: String(b.source).slice(0, 20), lane: normLane(b.lane), title: String(b.title).slice(0, 300),
       question: b.body ? String(b.body).slice(0, 4000) : null, unblocks: b.unblocks || null, nextAction: b.recommendation || null,
       link: httpUrl(b.link), revisit: b.revisit ? (Number(b.revisit) || Date.parse(b.revisit) || null) : null, draft: b.draft ? clip(b.draft, 4000) : null, proposal: b.proposal ? clip(b.proposal, 300) : null, blockedOn: cleanBlocked(b.blockedOn), options: cleanOptions(b.options), mustWait: cleanMustWait(b.mustWait), close: b.close ? true : null, check: b.check ? clip(b.check, 300) : null, agent: b.agent ? String(b.agent).replace(/[^A-Za-z0-9._-]/g, '').slice(0, 40) : null, checklist: cleanChecklist(b.checklist), links: Array.isArray(b.links) ? [...new Set(b.links.map((l) => httpUrl(typeof l === 'string' ? l : l?.url)).filter(Boolean))].slice(0, 10) : null, draftTo: b.draft && b.draftTo ? clip(b.draftTo, 200) : null, draftVia: b.draft && b.draftVia ? clip(b.draftVia, 30) : null, kind: clip(b.kind, 20), topic: clip(b.topic, 40),
       person: b.person && b.person.name ? { name: clip(b.person.name, 80), avatar: httpUrl(b.person.avatar), company: clip(b.person.company, 60), domain: validDomain(b.person.domain) ? b.person.domain.toLowerCase() : null } : null,
@@ -1046,7 +1047,7 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
       if (news) store.override(id, { snoozeUntil: Date.now() - 1, wokeBy: 'update' });
     }
     // A standing thread keeps its whole history (a lane re-pushing cannot wipe it) and is never closed by a lane.
-    // Cards the customer agent found keep their history too: its notes, follow-ups and a merge must add to the thread, never replace it (#177).
+    // Cards the customer agent found keep their history too: its notes, follow-ups and a merge must add to the thread, never replace it.
     const keepsHistory = store.s.overrides[id]?.standing || [...(store.s.intake[id].tags || []), ...(prev?.tags || [])].includes('found-by-agent');
     if (keepsHistory && prev) {
       const key = (m) => `${m.who}|${m.ts || ''}|${String(m.text).slice(0, 80)}`;
@@ -1090,6 +1091,37 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
     return n;
   }
 
+  // Issue correlation: suggestions only, merged by the owner's tap. Cards are compared inside their own lane and wall, never across.
+  const corrMemo = { k: null, rows: new Map() };
+  function corrRows(it) {
+    const all = allItems(), k = `${store.ver}:${boardTick}`;
+    if (corrMemo.k !== k) { corrMemo.k = k; corrMemo.rows = new Map(); }
+    const gk = `${it.lane}|${it.wall || ''}`;
+    if (!corrMemo.rows.has(gk)) corrMemo.rows.set(gk, corrPrepare(all.filter((x) => x.lane === it.lane && (x.wall || '') === (it.wall || '') && x.status !== 'solved' && !x.standing && x.source !== 'amux').map((x) => ({ ...x, notSame: store.s.overrides[x.id]?.notSame || [] }))));
+    return corrMemo.rows.get(gk);
+  }
+  function withCorrelation(i) {
+    if (i.status === 'solved' || i.standing || i.source === 'amux' || i.backlog) return i;
+    const rows = corrRows(i), dup = corrSuggest(i, rows, { rejected: store.s.overrides[i.id]?.notSame || [] }), rel = corrRelated(i, rows).filter((x) => x.id !== dup?.id);
+    return dup || rel.length ? { ...i, ...(dup ? { dup } : {}), ...(rel.length ? { rel } : {}) } : i;
+  }
+  function mergeCards(id, into) {
+    const all = allItems(), src = all.find((x) => x.id === id), dst = all.find((x) => x.id === into);
+    if (!src || !dst || id === into) return { ok: false, error: 'unknown or identical cards' };
+    if (src.lane !== dst.lane || (src.wall || '') !== (dst.wall || '')) return { ok: false, error: 'only cards of the same lane and wall can be merged' };
+    const sr = store.s.intake[id], dr = store.s.intake[into];
+    if (!sr || !dr) return { ok: false, error: 'only pushed cards can be merged' };
+    const now = Date.now(), notes = (sr.messages || []).filter((m) => m.who === 'agent').map((m) => m.text).filter(Boolean);
+    let text = `Merged in from the card "${src.title}" (closed).` + (notes.length ? `\n\nIts notes:\n\n${notes.join('\n\n')}` : '');
+    const srcDraft = sr.draft && !store.s.overrides[id]?.draftDone ? sr.draft : '', dstPending = dr.draft && !store.s.overrides[into]?.draftDone;
+    if (srcDraft && !dstPending) { dr.draft = sr.draft; dr.draftTo = sr.draftTo; dr.draftVia = sr.draftVia; text += '\n\nIts draft is now the draft of this card.'; }
+    else if (srcDraft) text += `\n\nIts draft, kept for comparison (the draft of this card stays active):\n\n${srcDraft}`;
+    dr.messages = [...(dr.messages || []), { who: 'desk', ts: now, text }].slice(-400);
+    if (srcDraft) { sr.draft = ''; sr.draftTo = ''; sr.draftVia = ''; }
+    store.override(id, { status: 'solved', cleanedTs: now, cleanedFrom: src.status, cleanedReason: 'merged into another card', mergedInto: into });
+    store.thread(id, { who: 'desk', text: `Merged into "${dst.title}" by the owner. Reopen is one tap in Focus for 7 days.`, lane: src.lane, system: true });
+    store.save(); return { ok: true, into };
+  }
   let polling = false, pollAgain = false;
   // The inbox: which lane terminals wait at a permission prompt, scanned for every lane, and what else waits for the owner.
   const prompts = new Map(); // lane -> { ask, cmd, hash, since, sel1 }
@@ -1274,11 +1306,13 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
         return json(res, 200, { ok: true });
       }
       if (p === '/api/inbox/dismiss' && req.method === 'POST') { const b = await readBody(req); for (const id of (Array.isArray(b.ids) ? b.ids : []).slice(0, 200)) { const it = allItems().find((i) => i.id === String(id)); if (it) store.override(it.id, { dismissed: Date.now() }); } broadcast(); return json(res, 200, { ok: true }); }
+      if (p === '/api/dup/merge' && req.method === 'POST') { const b = await readBody(req); const r = mergeCards(String(b.id || ''), String(b.into || '')); if (r.ok) { } return json(res, r.ok ? 200 : 400, r); }
+      if (p === '/api/dup/notsame' && req.method === 'POST') { const b = await readBody(req), a = String(b.id || ''), o = String(b.other || ''); if (!a || !o) return json(res, 400, { error: 'id and other' }); for (const [x, y] of [[a, o], [o, a]]) store.override(x, { notSame: [...new Set([...(store.s.overrides[x]?.notSame || []), y])].slice(-50) }); return json(res, 200, { ok: true }); }
       if (p === '/api/items' && req.method === 'GET') {
         const asked = url.searchParams.get('tab') || 'all', tab = asked === 'focus' ? 'all' : asked; // Focus is the shared All view, arranged by what needs the owner
         const { items, counts, groups } = listFor(tab, url.searchParams.get('status'), asked === 'focus');
         if (asked === 'focus') await refreshSessions();
-        const slim = items.map((i) => slimItem(i)); // the list needs the last few lines; the open card fetches its whole thread
+        const slim = items.map((i) => slimItem(withCorrelation(i))); // the list needs the last few lines; the open card fetches its whole thread
         const payload = { owner: OWNER, wallLanes: WALLED_LANES, walls: WALL_TABS.map(({ id, label, company }) => ({ id, label, ...(company ? { company } : {}) })), customerTabs: customerTabIds(), sweep: asked === 'plan' ? readSweep() : undefined, timeGaps: timeGapsFor(asked), tech: techReg, items: slim, counts, groups, focus: asked === 'focus' ? focusView() : undefined, tabCounts: tabCounts(), outbox: await outboxFor(asked), lanes: moveLanes(), tabOrder: store.s.tabOrder || [], tabs: [...tabs.map(({ id, label, lanes, domain, iconOnly, key, icon, avatarIcon }) => ({ id, label, ...(avatarIcon ? { avatarIcon: true } : {}), ...(key ? { key } : {}), ...(icon ? { icon } : {}), lanes: (lanes || []).filter((l) => !WALLED_LANES[l]), ...(iconOnly && domain ? { domain, iconOnly: true } : {}) })), ...WALL_TABS], tabGroups, sources: sources(tab), nudges: nudgeState(), nudgeAuto: autoNudgeOn(), time: timeFor(tab), amux: amuxState, dryRun, broker: !!broker?.enabled, brokerLive: !!broker?.live };
         return jsonTag(res, req, payload);
       }

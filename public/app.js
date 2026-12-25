@@ -707,7 +707,7 @@ async function renderDetail() {
   const feedSig = feed.length + '|' + (feed.at(-1)?.html.length || 0) + '|' + (feed[0]?.html.length || 0);
   const hchips = `${agentChip(it)}${linkChips(it, { max: 4, hand: true }) ? `<span class="tlk">${linkChips(it, { max: 4, hand: true })}</span>` : ''}${iconRow(it, { links: true })}`;
   let html = `<div class="dctx"><div class="hd hd2">${avatar(it, 'big')}<div class="hdt"><div class="tline"><h2>${hg(it)}${tHtml(it.title)}</h2><span class="st s-${it.status}">${it.backlog ? 'BACKLOG' : STATUS[it.status]}</span></div><div class="meta">${(it.person?.name || shownLane(it)) === it.source ? '' : `${laneLink(it)}·`}${co?.name ? `<span>${esc(co.name)}</span>·` : ''}${icon(it.source)}${!it.person?.name && shownLane(it) === it.source ? laneLink(it, it.kind ? ' ' + esc(it.kind) : '') : `<span>${esc(it.source)}${it.kind ? ' ' + esc(it.kind) : ''}</span>`}·<span>${ago(it.ts)}</span>${it.topic ? `<span class="topic">${esc(it.topic)}</span>` : ''}${it.source === 'amux' ? `<span class="muted">${esc(it.id)}</span>` : ''}${it.standing ? `<details class="box standing pinpop" data-sec="standing" data-dk="standing"><summary title="Standing thread: ${it.purpose ? esc(it.purpose) : 'no purpose written yet'}" aria-label="Standing thread">📌</summary><div class="pur"><b>Standing:</b> ${it.purpose ? esc(it.purpose) : '<span class="muted">No purpose written yet. It is sent to the lane with every message, so it never loses what this thread is for.</span>'}<div class="pbtn"><button class="act" data-a="purpose" type="button">${it.purpose ? 'Edit purpose' : 'Write purpose'}</button></div></div></details>` : ''}</div></div><div class="hchips">${hchips}</div>${cpBtn(st.sel, 'head')}</div>
-    ${draftCard(it, true)}
+    ${dupCard(it)}${draftCard(it, true)}
     ${optionsBox(it)}${blockedCard(it)}
     ${it.status === 'snoozed' ? `<div class="box">💤 Snoozed until <b>${fmtDay(it.snoozedUntil)}</b>. It comes back to Open then.</div>` : ''}
     ${it.proposal ? `<div class="propline"><b>Proposal</b> ${esc(it.proposal)}</div>` : ''}
@@ -759,6 +759,12 @@ function lintLine(it) {
   if (!/slack/i.test(it.draftVia || '')) return `<div class="dlint muted">${it.draft.length} characters</div>`;
   const h = slackLint(it.draft);
   return `<div class="dlint ${h.length ? 'warn' : 'ok'}">${it.draft.length} characters${h.length ? ' · ' + h.map(esc).join(' · ') : ' · fits Slack style'}</div>`;
+}
+// Issue correlation: a suggestion only. Merge and Not the same are the owner's taps; nothing merges by itself.
+function dupCard(it) {
+  if (!it.dup && !(it.rel || []).length) return '';
+  const d = it.dup, rel = (it.rel || []).map((x) => `<a href="#${encodeURIComponent(x.id)}" class="dl">${esc(x.title)}</a>`).join(' · ');
+  return `<div class="box dup" data-sec="dup">${d ? `<div class="dh"><b>Possible duplicate of</b> <a href="#${encodeURIComponent(d.id)}" class="dl">${esc(d.title)}</a> <span class="muted">${esc(d.reason)}</span></div><div class="dact"><button type="button" class="btn ok" data-dup-merge="${esc(it.id)}|${esc(d.id)}">Merge into it</button><button type="button" class="btn" data-dup-no="${esc(it.id)}|${esc(d.id)}">Not the same</button></div>` : ''}${rel ? `<div class="muted drel">Related: ${rel}</div>` : ''}</div>`;
 }
 function draftCard(it) {
   if (!it.draft) return '';
@@ -1567,7 +1573,7 @@ $('#inbox').addEventListener('click', async (e) => {
   } catch (er) { ibx.err = `${a === 'dig' ? 'Dig deeper' : ev.yes && a === 'yes' ? ev.yes : a === 'no' ? 'No' : 'That'} did not go through: ${er.message}`; ibx.data = before; paintInbox(); }
   finally { ibx.busy.delete(id); loadInbox(); load().catch(() => {}); }
 });
-// ---- Customer agents (#172): the pill in the toolbar of a customer tab, and its panel ----
+// ---- Customer agents: the pill in the toolbar of a customer tab, and its panel ----
 const AG = { list: [], open: null };
 async function loadAgents() { try { const d = await api('/api/agent/status'); AG.list = d.agents || []; } catch { AG.list = []; } drawAgents(); }
 // The sheet sits between the tab bar and the message box, so neither is covered and both stay tappable.
@@ -1579,7 +1585,7 @@ function drawAgents() {
   const ph = mine.map((a) => agentPill(a)).join(''); if (pill.dataset.h !== ph) { pill.dataset.h = ph; pill.innerHTML = ph; }
   const open = mine.find((a) => a.profile === AG.open), html = open ? agentPanel(open) : '';
   panel.hidden = !open;
-  // Draw only when something changed, and keep the scroll position: a refresh every few seconds must never throw the reader back to the top (#175).
+  // Draw only when something changed, and keep the scroll position: a refresh every few seconds must never throw the reader back to the top.
   if (panel.dataset.h !== html) { const sc = panel.querySelector('.agentp')?.scrollTop || 0, same = panel.dataset.open === (AG.open || ''); panel.dataset.h = html; panel.dataset.open = AG.open || ''; panel.innerHTML = html; if (open && same) { const n = panel.querySelector('.agentp'); if (n) n.scrollTop = sc; } }
   if (open) placeAgentPanel(panel);
 }
@@ -1588,6 +1594,9 @@ document.addEventListener('click', async (e) => {
   if (AG.open && !e.target.closest('.agentp') && !e.target.closest('[data-agent-open]')) { AG.open = null; drawAgents(); } // a tap anywhere else closes the sheet and still does what it was aimed at
   const o = e.target.closest('[data-agent-open]'); if (o) { AG.open = AG.open === o.dataset.agentOpen ? null : o.dataset.agentOpen; return drawAgents(); }
   if (e.target.closest('[data-agent-close]')) { AG.open = null; return drawAgents(); }
+  const dm = e.target.closest('[data-dup-merge],[data-dup-no]');
+  if (dm) { const merge = dm.dataset.dupMerge !== undefined, [a, o] = String(merge ? dm.dataset.dupMerge : dm.dataset.dupNo).split('|'); dm.disabled = true;
+    try { await api(merge ? '/api/dup/merge' : '/api/dup/notsame', merge ? { id: a, into: o } : { id: a, other: o }); if (merge) openItem(o); await load(); } catch { dm.disabled = false; } return; }
   const b = e.target.closest('[data-agent-act]'); if (b) { const name = b.closest('[data-agent]').dataset.agent; await fetch(`/api/agent/${name}/${b.dataset.agentAct}`, { method: 'POST' }); setTimeout(loadAgents, b.dataset.agentAct === 'run' ? 1500 : 100); }
 });
 setInterval(() => { if (document.visibilityState === 'visible') loadAgents(); }, 20000); loadAgents();
