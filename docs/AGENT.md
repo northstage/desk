@@ -1,6 +1,6 @@
-# Customer work agent
+# Work agent
 
-A generic agent for a lane that has a customer and business hours: people write on Slack or in a ticket system, or send mail, and the agent finds the request, opens a card, tries safe fixes and proposes time. Not for personal or internal lanes.
+A generic agent for a lane that serves a stream of requests with working hours (a customer, a project, an internal team, a service desk): people write on Slack or in a ticket system, or send mail, and the agent finds the request, opens a card, tries safe fixes and proposes time. Not for purely personal lanes. "Customer" in the profile and in this text stands for any such customer, project or team.
 
 ## How a check works
 1. **Hours.** Only inside the profile's hours (default Mon to Fri 07:00 to 18:00, `Europe/Zurich`, every 30 min, public holidays off). Desk starts the checks itself.
