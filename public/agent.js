@@ -11,6 +11,7 @@ export function pillText(a, now = Date.now()) {
   if (a.state === 'paused') return { cls: 'warn', label: 'Paused by you', detail: '' };
   if (a.state === 'problem') { const bad = (a.sources || []).find((s) => s.ok === false); return { cls: 'err', label: 'Problem', detail: bad ? `${bad.label} failed` : (a.stepError || 'a source failed') }; }
   if (a.state === 'off') return { cls: 'off', label: 'Off hours', detail: next ? `resumes ${next}` : '' };
+  if (a.held > 0 && a.state === 'idle') return { cls: 'warn', label: 'Check the cards', detail: `${a.held} new items held back` };
   return { cls: 'idle', label: 'Idle', detail: next ? `next check ${next}` : '' };
 }
 export const pillHtml = (a, now) => { const p = pillText(a, now); return `<button type="button" class="apill ${p.cls}" data-agent-open="${esc(a.profile)}" title="Customer agent: ${esc(a.profile)}"><span class="adot"></span><b>${esc(p.label)}</b>${p.detail ? ` <span class="muted">${esc(p.detail)}</span>` : ''}</button>`; };

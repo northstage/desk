@@ -286,3 +286,16 @@ test('intake: a card the agent found keeps its thread when notes or a merge are 
   const items = (await fetch(d.base + '/api/items?tab=all&status=open', { headers: d.auth }).then((x) => x.json())).items;
   const c = items.find((i) => i.title === 'Q'); assert.deepEqual(c.messages.map((m) => m.text), ['first notes', 'merged in']);
 });
+
+test('runner: a burst of new items becomes a few cards plus one summary card, the rest is held and never analysed; one AI run per person per check (#177)', async () => {
+  const p = prof({ stateDir: tmp(), firstRun: 'cards', maxNewPerCheck: 3, dispatch: { cmd: ['disp'] } }), ik = fakeIntake(); const ran = [];
+  const many = Array.from({ length: 8 }, (_, i) => ({ key: `m${i}`, title: `Msg ${i}`, text: 't', ref: `r${i}`, link: `http://x/${i}`, person: { name: 'Sam' } }));
+  const exec = (cmd, o) => (cmd[0] === 'disp' ? (ran.push(JSON.parse(o.input).key), Promise.resolve({ code: 0, out: '', err: '', ms: 1 })) : items(...many)(cmd, o));
+  const rn = createRunner({ profile: p, intake: ik.fn, exec, now: atMon10 }); const r = await rn.run();
+  assert.equal(r.sources.chat.held, 5); assert.equal(r.cards.length, 3);
+  const summary = [...ik.cards.values()].find((c) => /more new items/.test(c.title)); assert.ok(summary); assert.match(summary.title, /^5 more/); assert.match(summary.body, /Msg 7/);
+  assert.equal(ran.length, 1); // one person, one run
+  assert.equal(rn.status().held, 5); assert.equal(rn.ledger.counts().held, 5);
+  const { pillText } = await import('../public/agent.js'); assert.match(pillText(rn.status()).detail, /5 new items held back/);
+  const r2 = await createRunner({ profile: p, intake: ik.fn, exec, now: atMon10 }).run(); assert.equal(r2.kind, 'quiet'); // held items are not retried or carded later
+});

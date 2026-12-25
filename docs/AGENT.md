@@ -27,3 +27,10 @@ With `dispatch` and `ai` in the profile, each new or changed item from a source 
 - The session sees only its own card (the card fence) plus the customer's rules text in `ai.prompt`.
 - It answers with one JSON object: `notes` (facts for the owner) and an optional `draft` (`text`, `to`, `via`). The dispatch step writes both to the card; the draft waits for the owner's Yes. Nothing is ever sent by the session.
 - Every run is in `audit.jsonl` (`action: ai`: duration, cost, turns, whether a draft came out, or the error), and the panel's activity log shows it.
+
+## Guarding against split conversations
+
+A source should give one item per request, not per message: consecutive messages of one conversation belong in one item (stable `key` = the first message, `fingerprint` = the newest activity), so a later message is a follow-up on the same card. Desk adds two safety nets that do not depend on the source:
+
+- **Burst guard:** if one source reports more than `maxNewPerCheck` (default 5) new items in a single check, only the first few get cards. The rest are held in the ledger (state `held`, never analysed) behind one summary card that lists them, and the pill says "N new items held back".
+- **One AI run per person per check:** several new items from the same person wait for the next check instead of starting several sessions.

@@ -62,6 +62,16 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
       if (parsed.cursor !== undefined) cursors[s.id] = parsed.cursor;
       rec.sources[s.id] = { ok: true, new: nw, changed: ch, ...(base ? { baseline: base } : {}), seen: parsed.items.length, ms: res.ms };
     }
+    // Burst guard (#177): a source that suddenly reports many new items at once is more likely to be splitting one conversation than to hold that many requests.
+    // Card the first few, hold the rest behind ONE summary card (nothing is lost, nothing is analysed), and say so on the pill.
+    const maxNew = profile.maxNewPerCheck || 5;
+    for (const s of profile.sources) {
+      const mine = work.filter((w) => w.source === s && w.kind === 'new'); if (mine.length <= maxNew) continue;
+      const held = mine.slice(maxNew); for (const w of held) { work.splice(work.indexOf(w), 1); ledger.update(w.key, { state: 'held' }); }
+      rec.sources[s.id].held = held.length;
+      try { await intake({ source: 'agent', lane: profile.lane, ref: `held-${s.id}-${Date.now()}`, title: `${held.length} more new items from ${s.label || s.id} held back`, status: 'needs', tags: ['found-by-agent'], body: `More than ${maxNew} new items arrived from ${s.label || s.id} in one check, which usually means one conversation split into many messages. The first ${maxNew} have cards; these were held back and not analysed:\n\n` + held.slice(0, 25).map((w) => `- ${String(w.item.title).slice(0, 100)}${w.item.link ? ' ' + w.item.link : ''}`).join('\n') }); } catch (e) { rec.sources[s.id].cardError = String(e.message).slice(0, 120); }
+      audit({ action: 'held', source: s.id, n: held.length });
+    }
     for (const w of work) { // a card for every new request, on the same ref when it is a follow-up
       const it = w.item, src = it.source || w.source.cardSource || 'agent';
       try {
@@ -72,7 +82,9 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
     if (work.length && profile.dispatch?.cmd) {
       writeJson(lockFile, { since: Date.now(), step: 'agent' });
       const aiWork = work.filter((w) => !profile.dispatch.sources || profile.dispatch.sources.includes(w.source.id)).slice(0, profile.dispatch.maxPerCheck || 3); // stage A: only the listed sources, a few per check
+      const people = new Set(); // one AI run per person per check: the others wait for the next one
       for (const w of aiWork) {
+        const who = w.item.person?.name; if (who && people.has(who)) continue; if (who) people.add(who);
         if (usedRuns + rec.agentRuns >= profile.cap) { rec.capped = true; audit({ action: 'capped', cap: profile.cap }); break; }
         const res = await exec(profile.dispatch.cmd, { input: JSON.stringify({ profile: profile.name, lane: profile.lane, kind: w.kind, cardId: w.cardId, key: w.key, item: w.item }), env: { AGENT_PROFILE: profile.name }, timeoutS: profile.dispatch.timeoutS || 900 });
         if (res.code === 0) rec.agentRuns++; audit({ action: 'dispatch', card: w.cardId, code: res.code });
@@ -100,7 +112,7 @@ export function createRunner({ profile, intake, exec = execCmd, now = () => new 
       hours: profile.hours, cap: profile.cap, runsToday: today.reduce((a, r) => a + (r.agentRuns || 0), 0), checksToday: today.filter((r) => ['quiet', 'worked', 'failed', 'capped'].includes(r.kind)).length,
       today: today.map((r) => ({ ts: r.ts, kind: r.kind, cards: r.cards.length, agentRuns: r.agentRuns })), last: last && { ts: last.ts, kind: last.kind, sources: last.sources },
       sources: profile.sources.map((s) => ({ id: s.id, label: s.label || s.id, ...(last?.sources[s.id] ? { ok: last.sources[s.id].ok, new: last.sources[s.id].new, changed: last.sources[s.id].changed, error: last.sources[s.id].error, ts: last.ts } : {}) })),
-      ledger: ledger.counts(), log: readLog(dir, 30),
+      ledger: ledger.counts(), held: Object.values(last?.sources || {}).reduce((a, x) => a + (x.held || 0), 0), log: readLog(dir, 30),
     };
   }
   return { run, status, pause: () => fs.writeFileSync(pauseFile, String(Date.now())), resume: () => { try { fs.rmSync(pauseFile); } catch { /* none */ } }, ledger };
