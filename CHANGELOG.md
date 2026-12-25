@@ -21,6 +21,7 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up.
 ### Fixed
 
+- A card the agent found keeps its whole thread when notes, follow-ups or a merge are pushed later; before, a later push replaced it.
 - The agent pill turns to Problem and names the reason when the AI step or the card call fails, instead of the failure sitting in the log.
 - Agent checks: an item whose card could not be created is retried on the next check instead of being forgotten, the check reaches desk on its own host address, the AI step finds its launcher outside a login shell, and failed AI runs no longer use up the daily cap.
 

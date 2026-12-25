@@ -277,3 +277,12 @@ test('runner status: a failing AI step or card call turns the pill to Problem wi
   const st = rn.status(); assert.equal(st.state, 'problem'); assert.match(st.stepError, /AI step: claude: not found/);
   const { pillText } = await import('../public/agent.js'); assert.match(pillText(st).detail, /AI step: claude: not found/);
 });
+
+test('intake: a card the agent found keeps its thread when notes or a merge are pushed later, even without tags (#177)', async (t) => {
+  const d = await deskServer(); t.after(d.close);
+  const post = (b) => fetch(d.base + '/api/intake', { method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, body: JSON.stringify({ source: 'agent', lane: 'acme', ref: 'r1', title: 'Q', ...b }) });
+  await post({ tags: ['found-by-agent'], messages: [{ who: 'agent', ts: 1, text: 'first notes' }] });
+  await post({ messages: [{ who: 'desk', ts: 2, text: 'merged in' }] });
+  const items = (await fetch(d.base + '/api/items?tab=all&status=open', { headers: d.auth }).then((x) => x.json())).items;
+  const c = items.find((i) => i.title === 'Q'); assert.deepEqual(c.messages.map((m) => m.text), ['first notes', 'merged in']);
+});

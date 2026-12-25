@@ -1046,12 +1046,14 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
       if (news) store.override(id, { snoozeUntil: Date.now() - 1, wokeBy: 'update' });
     }
     // A standing thread keeps its whole history (a lane re-pushing cannot wipe it) and is never closed by a lane.
-    if (store.s.overrides[id]?.standing && prev) {
+    // Cards the customer agent found keep their history too: its notes, follow-ups and a merge must add to the thread, never replace it (#177).
+    const keepsHistory = store.s.overrides[id]?.standing || [...(store.s.intake[id].tags || []), ...(prev?.tags || [])].includes('found-by-agent');
+    if (keepsHistory && prev) {
       const key = (m) => `${m.who}|${m.ts || ''}|${String(m.text).slice(0, 80)}`;
       const seen = new Set(), merged = [];
       for (const m of [...(prev.messages || []), ...(store.s.intake[id].messages || [])]) { const k = key(m); if (!seen.has(k)) { seen.add(k); merged.push(m); } }
       store.s.intake[id].messages = merged.slice(-400);
-      if (store.s.intake[id].status === 'solved') store.s.intake[id].status = prev.status === 'solved' ? 'waiting' : prev.status;
+      if (store.s.overrides[id]?.standing && store.s.intake[id].status === 'solved') store.s.intake[id].status = prev.status === 'solved' ? 'waiting' : prev.status;
     }
     // A re-push that leaves a field out keeps what desk already knows (null clears it explicitly).
     const cur = store.s.intake[id];
