@@ -1316,7 +1316,18 @@ function offerLearn(sent) {
 }
 const hotAlerts = () => st.allItems.filter((y) => y.alert && y.alert.tier === 'P1' && !y.alert.acked);
 async function alertAckAll() { const h = hotAlerts(); if (!h.length) return; for (const x of h) await api(`/api/items/${encodeURIComponent(x.id)}/action`, { action: 'ack' }).catch(() => {}); note(`${h.length} acknowledged`); load(); }
-async function alertOpenFirst() { const x = hotAlerts()[0]; if (!x) return; st.tab = x.tab || x.lane || 'all'; st.filter = 'open'; st.kind = ''; await load(); const i = st.items.findIndex((y) => y.id === x.id); if (i >= 0) { st.sel = i; render(); openDetail(); } }
+async function alertOpenFirst() {
+  const x = hotAlerts()[0]; if (!x) return;
+  const cur = st.items[st.sel];
+  if (cur && cur.id === x.id && (!isPhone() || document.body.dataset.view === 'detail')) { const d = $('#detail'); if (d) d.scrollTop = 0; return note('This item is already open. Acknowledge all stops the red bar.'); } // nothing to do, but say so instead of looking broken
+  st.tab = x.tab || x.lane || 'all'; st.filter = 'open'; st.kind = '';
+  try { await load(); } catch { return note('Could not load the item, try again'); }
+  let i = st.items.findIndex((y) => y.id === x.id);
+  if (i < 0) { st.filter = 'all'; try { await load(); } catch { /* keep the note below */ } i = st.items.findIndex((y) => y.id === x.id); }
+  if (i < 0) return note('The item is not in this list any more');
+  st.sel = i; render();
+  if (isPhone()) { if (document.body.dataset.view !== 'detail') openDetail(); const d = $('#detail'); if (d) d.scrollTop = 0; }
+}
 document.addEventListener('click', async (e) => {
   if (e.target.closest('[data-alertack]')) alertAckAll();
   if (e.target.closest('[data-alertopen]')) alertOpenFirst();

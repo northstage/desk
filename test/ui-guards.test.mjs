@@ -461,7 +461,7 @@ test('monitor alerts say how long they have been open, not an SLA breach', () =>
 });
 
 test('alert cards have Investigate and fix now, Open first opens the detail on a phone, acknowledge explains itself', () => {
-  assert.match(src, /data-a="fixnow"/); assert.match(src, /render\(\); openDetail\(\); \} \}/); assert.match(src, /Stops this red banner/);
+  assert.match(src, /data-a="fixnow"/); assert.match(src, /openDetail\(\); const d = \$\('#detail'\)/); assert.match(src, /Stops this red banner/);
 });
 
 test('Focus pins a Working on strip of recently touched cards', () => {
@@ -978,4 +978,12 @@ test('collapsed text blocks are clamped by whole lines, not by a fixed height (#
   assert.match(css, /\.cl\.clamp\{[^}]*-webkit-line-clamp:3/);
   assert.doesNotMatch(css, /\.cl\.clamp\{[^}]*max-height/);
   assert.match(css, /\.cl\.clamp :is\(p,ul,ol,li/);
+});
+
+test('red alert bar: Open first never looks dead (already open, item missing, load error all say so)', () => {
+  const js = fs.readFileSync(new URL('../public/app.js', import.meta.url), 'utf8');
+  const f = js.slice(js.indexOf('async function alertOpenFirst()'), js.indexOf('async function alertOpenFirst()') + 1500);
+  assert.match(f, /already open/);
+  assert.match(f, /not in this list any more/);
+  assert.match(f, /Could not load the item/);
 });

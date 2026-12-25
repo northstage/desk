@@ -19,6 +19,7 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - The agent panel is redrawn only when its content changed and keeps its scroll position.
 
 ### Fixed
+- "Open first" in the red customer bar always answers: it says when the item is already open, retries with all items when the item is not in the open list, and reports a load error instead of doing nothing; on a phone it always shows the card.
 - An item whose card could not be created is retried on the next check instead of being forgotten; the check reaches desk on its own host address; the AI step finds its launcher outside a login shell; failed AI runs no longer use up the daily cap.
 - A card the agent found keeps its whole thread when notes, follow-ups or a merge are pushed later; before, a later push replaced it.
 
