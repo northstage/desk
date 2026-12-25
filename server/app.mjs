@@ -1058,9 +1058,11 @@ export function createApp({ pushFetch = fetch, amux, broker, store, tabs, tabGro
     }
     // A re-push that leaves a field out keeps what desk already knows (null clears it explicitly).
     const cur = store.s.intake[id];
+    if (!prev && cur.draft) cur.draftTs = Date.now();
     if (prev) {
       for (const k of ['person', 'company', 'topic', 'kind', 'link', 'revisit', 'draft', 'draftTo', 'draftVia', 'proposal', 'close', 'check', 'agent', 'links', 'checklist', 'blockedOn', 'options', 'mustWait']) if (b[k] === undefined) cur[k] = prev[k];
       if (b.vip === undefined) cur.vip = prev.vip;
+      if (cur.draft && cur.draft !== prev.draft) cur.draftTs = Date.now(); else if (prev.draftTs) cur.draftTs = prev.draftTs; // when the text of the draft last changed
       if (!(Array.isArray(b.messages) && b.messages.length)) cur.messages = prev.messages || [];
     }
     // "Must wait": the lane found no way around the blocker, so the item parks itself until the next-check day (only when it says so in this push).

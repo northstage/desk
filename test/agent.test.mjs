@@ -348,3 +348,12 @@ test('ui: the source list is compact chips that open on a tap, not one full-widt
   assert.match(css, /\.srclist\{flex-direction:row;flex-wrap:wrap/); assert.doesNotMatch(css, /\.srclist\{flex-direction:column/);
   assert.match(css, /\.nudgerow \.mbtn\{padding:0 10px/); assert.doesNotMatch(css, /\.nudgerow \.mbtn\{min-height/); // buttons keep the 36 to 44 px touch size
 });
+
+test('intake: a draft that is changed by a later push is stamped, so the reader can see it is the new text', async (t) => {
+  const d = await deskServer(); t.after(d.close);
+  const post = (b) => fetch(d.base + '/api/intake', { method: 'POST', headers: { authorization: 'Bearer tok', 'content-type': 'application/json' }, body: JSON.stringify({ source: 'agent', lane: 'acme', ref: 'd1', title: 'D', ...b }) });
+  const get = async () => (await fetch(d.base + '/api/items?tab=all&status=all', { headers: d.auth }).then((x) => x.json())).items.find((i) => i.title === 'D');
+  await post({ draft: 'first text', draftTo: 'x', draftVia: 'y' }); const a = (await get()).draftTs; assert.ok(a);
+  await new Promise((r) => setTimeout(r, 15)); await post({ messages: [{ who: 'agent', ts: 1, text: 'n' }] }); assert.equal((await get()).draftTs, a); // same text: stamp stays
+  await new Promise((r) => setTimeout(r, 15)); await post({ draft: 'second text' }); const c = await get(); assert.equal(c.draft, 'second text'); assert.ok(c.draftTs > a);
+});
