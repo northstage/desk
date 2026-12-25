@@ -5,6 +5,22 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-25
+
+### Added
+- The AI step of a customer agent, stage A: one fresh read-only Claude session per new or changed item, on the customer's own account and in the customer's own working directory, started by `tools/agent-dispatch.mjs`. It sees only its own card, writes notes and an optional draft to the card (the draft waits for approval, nothing is sent), and can only run the shell commands on a per-profile read-only whitelist (`ai.bashAllow`, regexes, no chaining or pipes), enforced by the PreToolUse hook. Limited to the sources a profile names, a few per check, and the daily cap; a missing customer account stops the run and never falls back to another account.
+- Issue correlation: a card that is probably a duplicate of an older one shows "Possible duplicate of X" with Merge and Not the same (same ticket id, same link or the same Slack message, or very similar wording close in time from the same person or channel), plus a "Related" line for cards that only share a host name. Local word matching only, nothing leaves the box, nothing merges without a tap; Merge moves the notes and the draft and closes the duplicate. `server/correlate.mjs`, `POST /api/dup/merge` and `/api/dup/notsame`.
+- Safety nets against a conversation split into many cards: a burst of more than five new items from one source in one check is held behind one summary card and not analysed, and a person gets at most one AI run per check.
+- The agent pill turns to Problem and names the reason when the AI step or the card creation fails.
+
+### Changed
+- The sources and replies block takes one line instead of a screenful: stale sources no longer open the list by themselves, the summary says "9 sources" instead of naming each, and the list is small wrapping chips.
+- The agent panel is redrawn only when its content changed and keeps its scroll position.
+
+### Fixed
+- An item whose card could not be created is retried on the next check instead of being forgotten; the check reaches desk on its own host address; the AI step finds its launcher outside a login shell; failed AI runs no longer use up the daily cap.
+- A card the agent found keeps its whole thread when notes, follow-ups or a merge are pushed later; before, a later push replaced it.
+
 ## [0.26.0] - 2026-12-24
 - Customer work agent: a generic, reusable agent for lanes with a customer and business hours. Every 30 minutes, Monday to Friday 07:00 to 18:00 (per profile, with public holidays), plain code asks the sources what changed since a cursor and compares it with a ledger of seen items, so a quiet check costs no model call. A new request gets its own card (`found-by-agent`), a change goes to the same card as a follow-up, never a duplicate. A model agent starts only for new or changed items, below a daily cap, through the profile's dispatch command. Everything outward stays a draft until the owner says Yes.
 - A profile per customer (`<data>/agent-profiles/<name>.json`, example in `config/agent-profiles/_example.json`): sources as commands that print `{items:[...]}`, hours, cap, rules, secret names only. Desk starts the checks itself, no cron needed; `tools/agent-run.mjs <profile> [--now]` runs one check.
@@ -13,7 +29,6 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - New `test/agent.test.mjs`: unit tests plus integration tests that run the real check script against a real desk, the status API and the hook script.
 - The first look at a source only learns what is already there (state `baseline`, no cards), so switching a customer on does not flood the list with old items; a profile can set `firstRun: "cards"`.
 - The agent pill also shows on the tab of a lane whose tab does not list its lanes to the browser (a profile can name its tab with `tab`).
-- The agent panel on a phone is a bottom sheet above the tab bar and composer, uses the dynamic viewport height and keeps its Pause, Run now and Close buttons pinned at the top while the content scrolls. It sits between the tab bar and the message box, so its last rows are reachable and the tabs stay tappable; a tap outside closes it. It is redrawn only when its content changed and keeps its scroll position, so a refresh no longer throws you back to the top.
 - Every card now stores its `ref`, so a copy of a card pushed by a lane no longer creates a duplicate.
 
 ## [0.25.0] - 2026-12-23
@@ -21,16 +36,9 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up.
 ### Fixed
 
-- The sources and replies block takes one line instead of a screenful: stale sources no longer open the list by themselves, the summary says "9 sources" instead of naming each, and the list is small wrapping chips.
-- Issue correlation: a card that is probably a duplicate of an older one shows "Possible duplicate of X" with Merge and Not the same (same ticket id, same link or same Slack message, or very similar wording close in time from the same person or channel), plus a "Related" line for cards that only share a host name. Local word matching only, nothing leaves the box, nothing merges without a tap; Merge moves the notes and the draft and closes the duplicate.
-- Safety nets against a conversation split into many cards: a burst of more than five new items from one source in one check is held behind one summary card and not analysed, and a person gets at most one AI run per check.
-- A card the agent found keeps its whole thread when notes, follow-ups or a merge are pushed later; before, a later push replaced it.
-- The agent pill turns to Problem and names the reason when the AI step or the card call fails, instead of the failure sitting in the log.
-- Agent checks: an item whose card could not be created is retried on the next check instead of being forgotten, the check reaches desk on its own host address, the AI step finds its launcher outside a login shell, and failed AI runs no longer use up the daily cap.
 
 ### Added
 
-- The AI step of a customer agent (stage A): one fresh read-only Claude session per new or changed item, on the customer's own account and in the customer's own working directory, with a read-only shell whitelist enforced in code. It writes notes and an optional draft to the card; the draft waits for approval and nothing is sent. Limited to the sources a profile names, a few per check, and the daily cap.
 
 - Standalone mode: `DESK_AMUX=off` runs desk without amux (no board polling, no amux error); `tools/demo.mjs` starts a throw-away desk with made-up sample data; `docs/BACKENDS.md` describes the amux and herdr backends and the HTTP intake.
 - New logo, a stack of cards with the needs-you badge, as SVG favicon and app icons.

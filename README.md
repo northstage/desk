@@ -32,7 +32,7 @@ Tests run in a container so they never touch your machine:
 ```
 docker build --target test --progress=plain -t desk:test .
 ```
-The tests (`node --test`) cover: API and store, wrap-up rules, push encryption (RFC 8291/8292), keyboard table, UI guards
+The tests (`node --test`, about 455) cover: API and store, wrap-up rules, push encryption (RFC 8291/8292), keyboard table, the customer agent (unit tests plus a real check against a running desk), issue correlation, UI guards
 (palette, minimum font size, accessibility basics). Accessibility audit: `docs/A11Y.md`.
 
 ## How it fits together
@@ -44,6 +44,14 @@ The tests (`node --test`) cover: API and store, wrap-up rules, push encryption (
 - **Walls**: lanes listed in `walls.json` never appear in the shared All view, counts or search; they are separate, locked tabs.
 - Lanes push items to `POST /api/intake`: see `docs/LANE-INTAKE.md` (items, drafts, proposals, `checklist`, `kb`).
 - After a crash or a lost state file: `docs/RECOVERY.md`.
+
+## Customer agents
+For a customer with business hours, desk can run a small **work agent** next to a lane (`docs/AGENT.md`). Every 30 minutes on working days, plain code asks each source (chat, tickets, merge requests, monitoring) what changed and compares it with a ledger of seen items, so a quiet check costs nothing. A new request becomes a card, a change becomes a follow-up on the same card. An optional AI step (one fresh, read-only session per card, on the customer's own account) writes notes and a draft into the card; **nothing is ever sent without your Yes**. The hard rules are code, not prompts (a PreToolUse hook and a shell whitelist). A pill in the customer's tab shows whether the agent is working, idle, off hours, paused or has a problem, with a panel for today's checks, source health and an activity log.
+
+Safety nets: a burst of new items is held behind one summary card, and a person gets at most one AI run per check.
+
+## Issue correlation
+A card that is probably a duplicate of an older one shows **Possible duplicate of X** with **Merge** and **Not the same**. Exact keys (ticket id, merge request or issue link, Slack message link) mark a duplicate, a shared host name only marks a related card, and otherwise similar wording counts only when it is high or the same person or channel is close in time. Matching is local (no model, no data leaves the box) and nothing merges without your tap.
 
 ## Wrap-up (closing an item properly)
 Closing is a checklist the lane answers: **Fixed, Tested and verified, Requester or customer informed, Documented,
