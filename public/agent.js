@@ -9,7 +9,7 @@ export function pillText(a, now = Date.now()) {
   const next = a.next ? ((new Date(a.next).toDateString() === new Date(now).toDateString()) ? hhmm(a.next, a.tz) : `${dayName(a.next, a.tz)} ${hhmm(a.next, a.tz)}`) : null;
   if (a.state === 'working') return { cls: 'run', label: 'Working', detail: STEP[a.step] || 'working' };
   if (a.state === 'paused') return { cls: 'warn', label: 'Paused by you', detail: '' };
-  if (a.state === 'problem') { const bad = (a.sources || []).find((s) => s.ok === false); return { cls: 'err', label: 'Problem', detail: bad ? `${bad.label} failed` : 'a source failed' }; }
+  if (a.state === 'problem') { const bad = (a.sources || []).find((s) => s.ok === false); return { cls: 'err', label: 'Problem', detail: bad ? `${bad.label} failed` : (a.stepError || 'a source failed') }; }
   if (a.state === 'off') return { cls: 'off', label: 'Off hours', detail: next ? `resumes ${next}` : '' };
   return { cls: 'idle', label: 'Idle', detail: next ? `next check ${next}` : '' };
 }

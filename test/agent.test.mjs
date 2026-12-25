@@ -269,3 +269,11 @@ test('agent tick: the check child reaches desk on its own HOST, and the dispatch
   assert.match(fs.readFileSync(path.join(root, 'server/agent/index.mjs'), 'utf8'), /process\.env\.HOST/);
   assert.match(fs.readFileSync(path.join(root, 'tools/agent-dispatch.mjs'), 'utf8'), /\.local\/bin/);
 });
+
+test('runner status: a failing AI step or card call turns the pill to Problem with the reason (#176)', async () => {
+  const p = prof({ stateDir: tmp(), firstRun: 'cards', dispatch: { cmd: ['disp'] } }), ik = fakeIntake();
+  const exec = (cmd, o) => (cmd[0] === 'disp' ? Promise.resolve({ code: 127, out: '', err: 'claude: not found', ms: 1 }) : items({ key: 'k1', title: 'T', text: 't', ref: 'r1' })(cmd, o));
+  const rn = createRunner({ profile: p, intake: ik.fn, exec, now: atMon10 }); await rn.run();
+  const st = rn.status(); assert.equal(st.state, 'problem'); assert.match(st.stepError, /AI step: claude: not found/);
+  const { pillText } = await import('../public/agent.js'); assert.match(pillText(st).detail, /AI step: claude: not found/);
+});
