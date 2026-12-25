@@ -700,7 +700,7 @@ test('status lines: hours bar, refresh summary and source rows are one line each
   assert.match(src, /const srcGroups = /);
   assert.match(src, /oneLane \? ''/);
   assert.match(css, /#timebar\{white-space:nowrap/);
-  assert.match(css, /\.srclist \.src\{display:block;width:100%;white-space:nowrap/);
+  assert.match(css, /\.srclist \.src\{display:inline-flex;[^}]*white-space:nowrap/); // compact chips that wrap, not a full-width row per source
 });
 
 test('Status sends at once without a confirm; other actions still confirm', () => {

@@ -341,3 +341,10 @@ test('integration: the card list carries a duplicate suggestion, Not the same hi
   assert.equal(gone.status, 'solved'); assert.match(target.messages.at(-1).text, /Merged in from the card/); assert.match(target.messages.at(-1).text, /notes of the third/);
   assert.equal(target.draft ? target.draft.length > 0 : false, true);
 });
+
+test('ui: the source list is compact chips that open on a tap, not one full-width row per source; the replies row stays small', () => {
+  const js = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8'), css = fs.readFileSync(path.join(root, 'public/style.css'), 'utf8');
+  assert.match(js, /detailOpen = st\.srcOpen \|\| \(!onFocus && amuxBad\)/); // stale sources do not open the list by themselves
+  assert.match(css, /\.srclist\{flex-direction:row;flex-wrap:wrap/); assert.doesNotMatch(css, /\.srclist\{flex-direction:column/);
+  assert.match(css, /\.nudgerow \.mbtn\{padding:0 10px/); assert.doesNotMatch(css, /\.nudgerow \.mbtn\{min-height/); // buttons keep the 36 to 44 px touch size
+});

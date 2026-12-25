@@ -619,14 +619,14 @@ function render() {
   if (st.menu === 'view' && isPhone()) { const btn = [...document.querySelectorAll('[data-menu=view]')].find((b) => b.offsetParent !== null), g = (btn || $('#vmenu').parentElement).getBoundingClientRect(); $('#vmenu').style.top = Math.round(g.bottom + 4) + 'px'; } // phones: a sheet across the screen, below the gear
   renderTimeBar();
   const srcs = st.sources, bad = srcs.filter((x) => x.stale || x.refreshing).length, amuxBad = st.amux && st.amux !== 'ok', newest = srcs.reduce((m, x) => Math.max(m, x.ts || 0), 0);
-  const onFocus = st.tab === 'focus', detailOpen = st.srcOpen || (!onFocus && (bad || amuxBad));
+  const onFocus = st.tab === 'focus', detailOpen = st.srcOpen || (!onFocus && amuxBad); // stale sources are already named in the summary line: the list opens on a tap, not by itself
   $('#chips').hidden = onFocus; $('#kinds').hidden = onFocus; // Focus has no filters: it is always "what needs you"
   const oneLane = new Set(srcs.map((x) => x.lane)).size === 1;
   $('#nudgeAll')?.classList.toggle('spin', !!(st.nudgeBusy || nudgeLive().length)); nudgeWatch();
   $('#sources').innerHTML = (st.dryRun ? '<div class="banner">dry-run: actions are recorded but nothing is sent</div>' : '') +
     (srcs.length || amuxBad ? `<button class="srcsum ${bad || amuxBad ? 'warn' : ''}" data-srcs type="button" title="Show each source">${srcSummary(srcs, bad, amuxBad, newest)} <span>${detailOpen ? '▴' : '▾'}</span></button>` : '') +
     srcs.filter((x) => x.source === 'monitor' && st.tab !== 'focus').map((x) => `<div class="wrow"><span>${icon('monitor')}${laneBtn(x.lane)} · ${st.recheck_busy === x.lane ? 'reading the monitor…' : 'checked ' + fmtTime(x.ts) + (x.note ? ' · ' + esc(x.note) : '')}${x.stale ? ' (stale)' : ''}</span><button class="mbtn" data-wrecheck="${esc(x.lane)}" type="button" ${st.recheck_busy ? 'disabled' : ''}>↻ Recheck now</button></div>`).join('') +
-    (detailOpen ? nudgeRow() + '<div class="srclist">' + srcs.map((s) => `<span class="src ${s.stale ? 'stale' : ''} ${s.refreshing ? 'refreshing' : ''}" title="${esc(s.note || (s.lane + ' reports ' + s.source))}">${icon(s.source)}${oneLane ? '' : laneBtn(s.lane) + ' · '}${esc(s.source)} · ${s.refreshing ? 'asked ' + fmtTime(s.asked) + ' · waiting…' : 'checked ' + fmtTime(s.ts)}${s.stale && !s.refreshing ? ' (stale)' : ''}</span>`).join('') + '</div>' : '');
+    (detailOpen ? nudgeRow() + '<div class="srclist">' + srcs.map((s) => `<span class="src ${s.stale ? 'stale' : ''} ${s.refreshing ? 'refreshing' : ''}" title="${esc((s.note || (s.lane + ' reports ' + s.source)) + ' · ' + (s.refreshing ? 'asked ' + fmtTime(s.asked) + ', waiting' : 'checked ' + fmtTime(s.ts)) + (s.stale && !s.refreshing ? ' (stale)' : ''))}">${icon(s.source)}${oneLane ? '' : laneBtn(s.lane) + ' · '}${esc(s.source)}${s.refreshing ? ' · waiting…' : (newest - (s.ts || 0) > 600000 ? ' · ' + fmtTime(s.ts) : '')}</span>`).join('') + '</div>' : '');
   let last = '', html = ''; const seenGrp = new Set();
   if (st.tab === 'focus') html = focusHtml(); else
   st.items.forEach((it, i) => {
@@ -1111,7 +1111,7 @@ async function doWatchRecheck(lane) {
   st.recheck_busy = null; await load();
 }
 // One line: sources grouped by lane, "northwind: desk, issue", the time of the last check at the end.
-const srcGroups = (arr) => { const g = new Map(); for (const x of arr) g.set(x.lane, [...(g.get(x.lane) || []), x.source]); return [...g].map(([l, k]) => `${laneBtn(l)}: ${esc(k.join(', '))}`).join('; '); };
+const srcGroups = (arr) => { const g = new Map(); for (const x of arr) g.set(x.lane, [...(g.get(x.lane) || []), x.source]); return [...g].map(([l, k]) => k.length > 3 ? `${laneBtn(l)}: ${k.length} sources` : `${laneBtn(l)}: ${esc(k.join(', '))}`).join('; '); };
 function srcSummary(srcs, bad, amuxBad, newest) {
   const refr = srcs.filter((x) => x.refreshing), stale = srcs.filter((x) => x.stale && !x.refreshing), kinds = [...new Set(srcs.map((x) => x.source))];
   const amux = amuxBad ? 'amux: ' + esc(st.amux) + ' · ' : '';

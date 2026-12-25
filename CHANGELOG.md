@@ -21,6 +21,7 @@ Versioning: [Semantic Versioning](https://semver.org/). The single source of tru
 - Pictures in the thread are sharp: the PNG copy is as wide as the picture is drawn times the screen pixel ratio (900 to 1600 px) instead of a fixed 900 px that was scaled up.
 ### Fixed
 
+- The sources and replies block takes one line instead of a screenful: stale sources no longer open the list by themselves, the summary says "9 sources" instead of naming each, and the list is small wrapping chips.
 - Issue correlation: a card that is probably a duplicate of an older one shows "Possible duplicate of X" with Merge and Not the same (same ticket id, same link or same Slack message, or very similar wording close in time from the same person or channel), plus a "Related" line for cards that only share a host name. Local word matching only, nothing leaves the box, nothing merges without a tap; Merge moves the notes and the draft and closes the duplicate.
 - Safety nets against a conversation split into many cards: a burst of more than five new items from one source in one check is held behind one summary card and not analysed, and a person gets at most one AI run per check.
 - A card the agent found keeps its whole thread when notes, follow-ups or a merge are pushed later; before, a later push replaced it.

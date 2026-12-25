@@ -695,7 +695,7 @@ html.zen #zenx:hover,html.zen #zenx:focus-visible{opacity:1;color:var(--fg)}
 /* status lines stay on one line */
 #timebar{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .srcsum{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:left}
-.srclist{flex-direction:column;gap:4px}.srclist .src{display:block;width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 8px}
+.srclist{flex-direction:row;flex-wrap:wrap;gap:4px}.srclist .src{display:inline-flex;align-items:center;gap:4px;width:auto;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 8px;border-radius:999px}
 
 /* quick switch */
 #qs{position:fixed;inset:0;z-index:60;display:flex;justify-content:center;align-items:flex-start;padding:max(56px,8vh) 12px 12px;background:rgb(0 0 0/.55)}
@@ -930,3 +930,5 @@ button.lanelink{background:none;border:0;padding:0;margin:0;font:inherit;color:i
 .agentp .arow .muted,.agentp .arow .badge{white-space:nowrap}
 
 .box.dup{border-left:3px solid var(--waiting)}.box.dup .dact{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.box.dup .dl{font-weight:600}.box.dup .drel{margin-top:6px}
+
+.nudgerow{justify-content:flex-start;column-gap:6px}.nudgerow .mbtn{padding:0 10px;font-size:13px}.nudgerow>span{margin-bottom:0}
